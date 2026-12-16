@@ -1,19 +1,61 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
+// TERRAIN HEIGHT
+function getHeight(x, z) {
+  let h = 0;
+
+  // Địa hình nhấp nhô
+  h += Math.sin(x * 0.025) * Math.cos(z * 0.021) * 2;
+  h += Math.sin((x + z) * 0.04) * 1.2;
+  h += Math.cos((x - z) * 0.035) * 1.5;
+
+  // Những ngọn đồi
+  const hills = [
+    [60, 40, 12, 35],
+    [-80, 70, 16, 45],
+    [100, -100, 18, 40],
+    [-120, -90, 14, 35],
+    [20, 150, 10, 30],
+    [-40, -160, 20, 45]
+  ];
+
+  for (const [hx, hz, height, size] of hills) {
+    const dx = x - hx;
+    const dz = z - hz;
+    h += height * Math.exp(
+      -(dx * dx + dz * dz) / (size * size)
+    );
+  }
+
+  // Dãy núi bao quanh bản đồ
+  const edge = Math.max(Math.abs(x), Math.abs(z));
+  const mountain = Math.exp(
+    -Math.pow((edge - 220) / 25, 2)
+  );
+
+  h += mountain * (
+    25 +
+    Math.sin(x * 0.035) * 7 +
+    Math.cos(z * 0.04) * 8
+  );
+
+  return h;
+}
+
 // SCENE
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87958f);
-scene.fog = new THREE.Fog(0x87958f, 45, 110);
+scene.fog = new THREE.Fog(0x87958f, 100, 350);
 
 // CAMERA
 const camera = new THREE.PerspectiveCamera(
   75,
   innerWidth / innerHeight,
   0.1,
-  200
+  700
 );
 
-camera.position.set(0, 1.7, 0);
+camera.position.set(0, getHeight(0, 0) + 1.7, 0);
 
 // RENDERER
 const renderer = new THREE.WebGLRenderer({
@@ -33,7 +75,7 @@ scene.add(
 
 // GROUND MATERIAL
 const groundMaterial = new THREE.MeshBasicMaterial({
-  color: 0x777777
+  color: 0xffffff
 });
 
 // LOAD GRASS
@@ -44,7 +86,6 @@ loader.load(
   texture => {
     texture.colorSpace = THREE.SRGBColorSpace;
 
-    // Kéo giãn texture phủ toàn bộ mặt đất
     texture.wrapS = THREE.ClampToEdgeWrapping;
     texture.wrapT = THREE.ClampToEdgeWrapping;
     texture.repeat.set(1, 1);
@@ -56,21 +97,37 @@ loader.load(
       renderer.capabilities.getMaxAnisotropy();
 
     groundMaterial.map = texture;
-    groundMaterial.color.set(0xffffff);
     groundMaterial.needsUpdate = true;
   },
   undefined,
   () => console.error("Không tải được texture cỏ")
 );
 
-// GROUND
+// TERRAIN
+const terrainGeometry = new THREE.PlaneGeometry(
+  500,
+  500,
+  160,
+  160
+);
+
+const positions = terrainGeometry.attributes.position;
+
+for (let i = 0; i < positions.count; i++) {
+  const x = positions.getX(i);
+  const z = -positions.getY(i);
+
+  positions.setZ(i, getHeight(x, z));
+}
+
+terrainGeometry.computeVertexNormals();
+
 const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(100, 100),
+  terrainGeometry,
   groundMaterial
 );
 
 ground.rotation.x = -Math.PI / 2;
-ground.position.y = 0;
 scene.add(ground);
 
 // KEYBOARD
@@ -207,12 +264,16 @@ function animate() {
   ) * speed;
 
   camera.position.x = THREE.MathUtils.clamp(
-    camera.position.x, -49, 49
+    camera.position.x, -245, 245
   );
 
   camera.position.z = THREE.MathUtils.clamp(
-    camera.position.z, -49, 49
+    camera.position.z, -245, 245
   );
+
+  // Camera follows terrain height
+  camera.position.y =
+    getHeight(camera.position.x, camera.position.z) + 1.7;
 
   camera.rotation.order = "YXZ";
   camera.rotation.y = yaw;
