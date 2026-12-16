@@ -43,11 +43,11 @@ loader.load(
   new URL("../texture/co.jpg", import.meta.url).href,
   texture => {
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
 
-    // Giảm số lần lặp texture
-    texture.repeat.set(8, 8);
+    // Kéo giãn texture phủ toàn bộ mặt đất
+    texture.wrapS = THREE.ClampToEdgeWrapping;
+    texture.wrapT = THREE.ClampToEdgeWrapping;
+    texture.repeat.set(1, 1);
 
     texture.generateMipmaps = true;
     texture.minFilter = THREE.LinearMipmapLinearFilter;
