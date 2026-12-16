@@ -1,247 +1,154 @@
-
 export function createWeather(THREE, scene) {
-  // ==========================================
-  // THỜI GIAN
-  // ==========================================
-
   const DAY_LENGTH = 20 * 60;
   let elapsed = 0;
 
-  // ==========================================
+  const sky = new THREE.Color();
+  const fog = new THREE.Color();
+
   // ÁNH SÁNG
-  // ==========================================
-
   const ambient = new THREE.HemisphereLight(
-    0xc5d9e8,
-    0x526044,
-    1.2
+    0xc5d9ff,
+    0x596044,
+    1.5
   );
-
   scene.add(ambient);
 
-  const daylight = new THREE.DirectionalLight(
-    0xffffff,
-    1.1
-  );
+  // Ánh sáng vô hình, không tạo mô hình mặt trời
+  const sunlight = new THREE.DirectionalLight(0xffffff, 1.2);
+  sunlight.position.set(-80, 150, -60);
+  scene.add(sunlight);
 
-  daylight.position.set(-80, 150, -60);
-  scene.add(daylight);
-
-  // ==========================================
-  // BẦU TRỜI
-  // ==========================================
-
-  const skyColor = new THREE.Color();
-  const fogColor = new THREE.Color();
-
-  const skySettings = [
-    { hour: 0,  color: 0x101b35, light: 0.22 },
-    { hour: 5,  color: 0x394c68, light: 0.35 },
-    { hour: 7,  color: 0xc18d78, light: 0.7 },
-    { hour: 9,  color: 0x83b4d2, light: 1.0 },
-    { hour: 12, color: 0x87b8d5, light: 1.15 },
-    { hour: 15, color: 0xb5a18e, light: 0.95 },
-    { hour: 17, color: 0xc17c62, light: 0.65 },
-    { hour: 19, color: 0x35445f, light: 0.35 },
-    { hour: 21, color: 0x17233d, light: 0.23 },
-    { hour: 24, color: 0x101b35, light: 0.22 }
-  ];
-
-  function getSky(hour) {
-    for (let i = 0; i < skySettings.length - 1; i++) {
-      const a = skySettings[i];
-      const b = skySettings[i + 1];
-
-      if (hour >= a.hour && hour <= b.hour) {
-        const t = (hour - a.hour) / (b.hour - a.hour);
-
-        return {
-          color: new THREE.Color(a.color).lerp(
-            new THREE.Color(b.color),
-            t
-          ),
-          light: THREE.MathUtils.lerp(a.light, b.light, t)
-        };
-      }
-    }
-
-    return {
-      color: new THREE.Color(0x87b8d5),
-      light: 1
-    };
-  }
-
-  // ==========================================
   // MÂY LOW-POLY
-  // ==========================================
-
-  const cloudGroup = new THREE.Group();
-  scene.add(cloudGroup);
-
-  const cloudGeometry = new THREE.IcosahedronGeometry(1, 0);
+  const clouds = new THREE.Group();
+  scene.add(clouds);
 
   const cloudMaterial = new THREE.MeshLambertMaterial({
-    color: 0xe5e9ed,
+    color: 0xf0f3f5,
     flatShading: true
   });
-
-  const clouds = [];
-
-  function random(seed) {
-    const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
-    return value - Math.floor(value);
-  }
 
   for (let i = 0; i < 18; i++) {
     const cloud = new THREE.Group();
 
-    const count = 4 + Math.floor(random(i + 10) * 4);
+    const parts = 4 + Math.floor(Math.random() * 4);
 
-    for (let j = 0; j < count; j++) {
-      const part = new THREE.Mesh(
-        cloudGeometry,
-        cloudMaterial
+    for (let j = 0; j < parts; j++) {
+      const geometry = new THREE.IcosahedronGeometry(
+        5 + Math.random() * 5,
+        0
       );
 
-      part.position.set(
-        (random(i * 20 + j + 1) - 0.5) * 9,
-        random(i * 30 + j + 2) * 2,
-        (random(i * 40 + j + 3) - 0.5) * 7
+      const mesh = new THREE.Mesh(geometry, cloudMaterial);
+
+      mesh.position.set(
+        (Math.random() - 0.5) * 15,
+        Math.random() * 3,
+        (Math.random() - 0.5) * 10
       );
 
-      part.scale.set(
-        3 + random(i + j + 4) * 2,
-        1.5 + random(i + j + 5),
-        2.5 + random(i + j + 6) * 2
-      );
-
-      cloud.add(part);
+      mesh.scale.y = 0.5;
+      cloud.add(mesh);
     }
 
     cloud.position.set(
-      (random(i + 100) - 0.5) * 450,
-      75 + random(i + 200) * 22,
-      (random(i + 300) - 0.5) * 450
+      (Math.random() - 0.5) * 400,
+      65 + Math.random() * 35,
+      (Math.random() - 0.5) * 400
     );
 
-    cloudGroup.add(cloud);
-
-    clouds.push({
-      object: cloud,
-      speed: 0.8 + random(i + 400) * 0.6
-    });
+    clouds.add(cloud);
   }
 
-  // ==========================================
   // MƯA
-  // ==========================================
+  const rainCount = 350;
+  const rainPositions = new Float32Array(rainCount * 3);
 
-  const RAIN_COUNT = 350;
+  for (let i = 0; i < rainCount; i++) {
+    rainPositions[i * 3] = (Math.random() - 0.5) * 100;
+    rainPositions[i * 3 + 1] = Math.random() * 70;
+    rainPositions[i * 3 + 2] = (Math.random() - 0.5) * 100;
+  }
 
   const rainGeometry = new THREE.BufferGeometry();
-  const rainPositions = new Float32Array(RAIN_COUNT * 3);
-
-  for (let i = 0; i < RAIN_COUNT; i++) {
-    rainPositions[i * 3] = (random(i + 500) - 0.5) * 35;
-    rainPositions[i * 3 + 1] = random(i + 600) * 25;
-    rainPositions[i * 3 + 2] = (random(i + 700) - 0.5) * 35;
-  }
-
   rainGeometry.setAttribute(
     "position",
     new THREE.BufferAttribute(rainPositions, 3)
   );
 
   const rainMaterial = new THREE.PointsMaterial({
-    color: 0xc7e2f2,
-    size: 0.09,
+    color: 0xaaccee,
+    size: 0.16,
     transparent: true,
-    opacity: 0.7,
-    sizeAttenuation: true
+    opacity: 0.7
   });
 
-  const rain = new THREE.Points(
-    rainGeometry,
-    rainMaterial
-  );
-
-  rain.visible = false;
+  const rain = new THREE.Points(rainGeometry, rainMaterial);
   scene.add(rain);
-
-  // ==========================================
-  // CẬP NHẬT THỜI TIẾT
-  // ==========================================
+  rain.visible = false;
 
   function update(delta, camera) {
     elapsed += delta;
 
-    const hour = (12 + (elapsed / DAY_LENGTH) * 24) % 24;
+    const time = (elapsed % DAY_LENGTH) / DAY_LENGTH;
+    const hour = time * 24;
 
-    // BẦU TRỜI VÀ ÁNH SÁNG
+    let brightness = 1;
 
-    const sky = getSky(hour);
-
-    skyColor.copy(sky.color);
-    fogColor.copy(sky.color);
-
-    scene.background.copy(skyColor);
-    scene.fog.color.copy(fogColor);
-
-    ambient.intensity = sky.light;
-    daylight.intensity = sky.light * 0.85;
-
-    if (hour >= 17 && hour <= 19) {
-      daylight.color.set(0xffc29a);
-      ambient.color.set(0xffd0ad);
-    } else if (hour >= 19 || hour < 5) {
-      daylight.color.set(0x91a9d9);
-      ambient.color.set(0x9aafd0);
+    if (hour >= 6 && hour < 18) {
+      brightness = 1;
+    } else if (hour >= 18 && hour < 20) {
+      brightness = 1 - ((hour - 18) / 2) * 0.65;
+    } else if (hour >= 4 && hour < 6) {
+      brightness = 0.35 + ((hour - 4) / 2) * 0.65;
     } else {
-      daylight.color.set(0xffffff);
-      ambient.color.set(0xc5d9e8);
+      brightness = 0.35;
     }
+
+    sky.setRGB(
+      0.08 + brightness * 0.45,
+      0.10 + brightness * 0.60,
+      0.16 + brightness * 0.70
+    );
+
+    fog.copy(sky);
+
+    scene.background.copy(sky);
+    scene.fog.color.copy(fog);
+
+    ambient.intensity = 0.35 + brightness * 1.15;
+    sunlight.intensity = brightness * 1.2;
 
     // MÂY DI CHUYỂN
+    clouds.children.forEach((cloud) => {
+      cloud.position.x += delta * 1.5;
 
-    for (const cloud of clouds) {
-      cloud.object.position.x += cloud.speed * delta;
-
-      if (cloud.object.position.x > 260) {
-        cloud.object.position.x = -260;
+      if (cloud.position.x > 230) {
+        cloud.position.x = -230;
       }
-    }
+    });
 
     // MƯA THEO CHU KỲ
+    const raining = time > 0.55 && time < 0.68;
+    rain.visible = raining;
 
-    const rainTime = elapsed % 600;
-    const isRaining = rainTime >= 420 && rainTime <= 540;
+    if (raining && camera) {
+      rain.position.copy(camera.position);
 
-    rain.visible = isRaining;
+      const positions = rainGeometry.attributes.position;
 
-    if (isRaining && camera) {
-      rain.position.x = camera.position.x;
-      rain.position.y = camera.position.y + 8;
-      rain.position.z = camera.position.z;
+      for (let i = 0; i < rainCount; i++) {
+        let y = positions.getY(i) - delta * 45;
 
-      for (let i = 0; i < RAIN_COUNT; i++) {
-        const index = i * 3;
-
-        rainPositions[index + 1] -= 18 * delta;
-
-        if (rainPositions[index + 1] < 0) {
-          rainPositions[index] = (Math.random() - 0.5) * 35;
-          rainPositions[index + 1] = 20 + Math.random() * 8;
-          rainPositions[index + 2] = (Math.random() - 0.5) * 35;
+        if (y < -5) {
+          y = 65 + Math.random() * 15;
         }
+
+        positions.setY(i, y);
       }
 
-      rainGeometry.attributes.position.needsUpdate = true;
+      positions.needsUpdate = true;
     }
   }
 
-  // ==========================================
-  // TRẢ VỀ
-  // ==========================================
-
   return { update };
-}
+      }
