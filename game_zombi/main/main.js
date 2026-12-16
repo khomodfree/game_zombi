@@ -38,9 +38,7 @@ renderer.domElement.style.zIndex = "0";
 document.body.prepend(renderer.domElement);
 
 // HỆ THỐNG THỜI TIẾT
-const weather = {
-  update() {}
-};
+const weather = createWeather(THREE, scene);
 // ==========================================
 // RANDOM
 // ==========================================
