@@ -40,6 +40,7 @@ document.body.prepend(renderer.domElement);
 
 // HỆ THỐNG THỜI TIẾT
 const weather = createWeather(THREE, scene);
+
 // ==========================================
 // RANDOM
 // ==========================================
@@ -579,6 +580,26 @@ function collectItem(item) {
 }
 
 function performAction() {
+  // Ưu tiên đánh zombie nếu đang đứng đối diện
+  const zombieTarget = getZombieTarget();
+
+  if (zombieTarget) {
+    if (!hasKnife) {
+      showToast("Cần có dao để đánh zombie!");
+      return;
+    }
+
+    zombieTarget.hp--;
+
+    if (zombieTarget.hp <= 0) {
+      killZombie(zombieTarget);
+      showToast("Đã hạ zombie!");
+    } else {
+      showToast("Đánh trúng zombie!");
+    }
+    return;
+  }
+
   const target = getTarget();
 
   if (target) {
@@ -631,6 +652,130 @@ function resolveTreeCollisions(x, z) {
   }
 
   return [resolvedX, resolvedZ];
+}
+
+// ==========================================
+// ZOMBIES
+// ==========================================
+
+const ZOMBIE_COUNT = 8;
+const ZOMBIE_SCALE = 0.45;        // chỉnh to/nhỏ zombie
+const ZOMBIE_SPEED = 2.2;         // tốc độ đuổi theo
+const ZOMBIE_CHASE_RANGE = 45;    // thấy người chơi trong phạm vi này thì đuổi
+const ZOMBIE_ATTACK_RANGE = 1.4;  // khoảng cách cắn
+const ZOMBIE_ATTACK_COOLDOWN = 1.2;
+const ZOMBIE_DAMAGE = 12;         // trừ thể lực mỗi lần cắn
+const ZOMBIE_HP = 3;
+const ZOMBIE_RESPAWN_DELAY = 8000; // ms
+
+const zombies = [];
+const zombieGroup = new THREE.Group();
+scene.add(zombieGroup);
+
+function findZombieSpawn() {
+  for (let tries = 0; tries < 30; tries++) {
+    const x = (Math.random() * 2 - 1) * 200;
+    const z = (Math.random() * 2 - 1) * 200;
+
+    const dist = Math.hypot(x - camera.position.x, z - camera.position.z);
+    if (dist < 35) continue;
+    if (getHeight(x, z) > 48) continue;
+
+    return { x, z };
+  }
+
+  return { x: 60, z: 60 };
+}
+
+function spawnZombie() {
+  const { x, z } = findZombieSpawn();
+
+  const mesh = createZombie();
+  mesh.scale.setScalar(ZOMBIE_SCALE);
+  mesh.position.set(x, getHeight(x, z), z);
+  zombieGroup.add(mesh);
+
+  zombies.push({
+    mesh,
+    hp: ZOMBIE_HP,
+    attackCooldown: 0
+  });
+}
+
+function killZombie(zombie) {
+  const index = zombies.indexOf(zombie);
+  if (index !== -1) zombies.splice(index, 1);
+
+  zombieGroup.remove(zombie.mesh);
+
+  // Hồi sinh zombie mới sau một lúc để map không trống
+  setTimeout(spawnZombie, ZOMBIE_RESPAWN_DELAY);
+}
+
+// Tìm zombie đang đứng trước mặt người chơi (trong tầm đánh)
+function getZombieTarget() {
+  const forward = new THREE.Vector3();
+  camera.getWorldDirection(forward);
+
+  let best = null;
+  let bestDist = 3;
+
+  for (const z of zombies) {
+    const dist = camera.position.distanceTo(z.mesh.position);
+    if (dist > bestDist) continue;
+
+    const toZombie = new THREE.Vector3()
+      .subVectors(z.mesh.position, camera.position)
+      .normalize();
+
+    if (toZombie.dot(forward) > 0.6) {
+      best = z;
+      bestDist = dist;
+    }
+  }
+
+  return best;
+}
+
+function updateZombies(delta) {
+  for (const z of zombies) {
+    const mesh = z.mesh;
+
+    const dx = camera.position.x - mesh.position.x;
+    const dz = camera.position.z - mesh.position.z;
+    const dist = Math.hypot(dx, dz);
+
+    // Đuổi theo người chơi
+    if (dist < ZOMBIE_CHASE_RANGE && dist > ZOMBIE_ATTACK_RANGE * 0.8) {
+      const step = Math.min(ZOMBIE_SPEED * delta, dist);
+
+      let nx = mesh.position.x + (dx / dist) * step;
+      let nz = mesh.position.z + (dz / dist) * step;
+
+      [nx, nz] = resolveTreeCollisions(nx, nz);
+
+      mesh.position.x = nx;
+      mesh.position.z = nz;
+      mesh.position.y = getHeight(nx, nz);
+
+      mesh.lookAt(camera.position.x, mesh.position.y, camera.position.z);
+      updateZombieAnim(mesh, delta);
+    }
+
+    // Cắn người chơi
+    z.attackCooldown -= delta;
+
+    if (dist < ZOMBIE_ATTACK_RANGE && z.attackCooldown <= 0) {
+      z.attackCooldown = ZOMBIE_ATTACK_COOLDOWN;
+      stamina = Math.max(0, stamina - ZOMBIE_DAMAGE);
+      showToast("Zombie tấn công! -" + ZOMBIE_DAMAGE + " thể lực");
+    }
+  }
+}
+
+// Spawn số lượng ban đầu
+for (let i = 0; i < ZOMBIE_COUNT; i++) {
+  spawnZombie();
 }
 
 // ==========================================
@@ -736,6 +881,9 @@ function animate() {
 
     item.rotation.y += delta * 0.5;
   }
+
+  // CẬP NHẬT ZOMBIE
+  updateZombies(delta);
 
   updateStaminaUI();
   renderer.render(scene, camera);
