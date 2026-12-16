@@ -3,11 +3,16 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 // SCENE
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87958f);
+scene.fog = new THREE.Fog(0x87958f, 45, 110);
 
 // CAMERA
 const camera = new THREE.PerspectiveCamera(
-  75, innerWidth / innerHeight, 0.1, 200
+  75,
+  innerWidth / innerHeight,
+  0.1,
+  200
 );
+
 camera.position.set(0, 1.7, 0);
 
 // RENDERER
@@ -15,19 +20,23 @@ const renderer = new THREE.WebGLRenderer({
   antialias: false,
   powerPreference: "low-power"
 });
+
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.appendChild(renderer.domElement);
 
 // LIGHT
-scene.add(new THREE.HemisphereLight(0xffffff, 0x66705e, 2));
+scene.add(
+  new THREE.HemisphereLight(0xffffff, 0x66705e, 2)
+);
 
 // GROUND MATERIAL
 const groundMaterial = new THREE.MeshBasicMaterial({
-  color: 0xffffff
+  color: 0x777777
 });
 
-// GRASS TEXTURE
+// LOAD GRASS
 const loader = new THREE.TextureLoader();
 
 loader.load(
@@ -36,13 +45,22 @@ loader.load(
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.wrapS = THREE.RepeatWrapping;
     texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(20, 20);
+
+    // Giảm số lần lặp texture
+    texture.repeat.set(8, 8);
+
+    texture.generateMipmaps = true;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    texture.anisotropy =
+      renderer.capabilities.getMaxAnisotropy();
 
     groundMaterial.map = texture;
+    groundMaterial.color.set(0xffffff);
     groundMaterial.needsUpdate = true;
   },
   undefined,
-  error => console.error("Lỗi tải texture cỏ:", error)
+  () => console.error("Không tải được texture cỏ")
 );
 
 // GROUND
@@ -50,14 +68,21 @@ const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(100, 100),
   groundMaterial
 );
+
 ground.rotation.x = -Math.PI / 2;
+ground.position.y = 0;
 scene.add(ground);
 
 // KEYBOARD
 const keys = {};
 
-addEventListener("keydown", e => keys[e.code] = true);
-addEventListener("keyup", e => keys[e.code] = false);
+addEventListener("keydown", e => {
+  keys[e.code] = true;
+});
+
+addEventListener("keyup", e => {
+  keys[e.code] = false;
+});
 
 // JOYSTICK
 const joystick = document.getElementById("joystick");
@@ -73,12 +98,12 @@ function updateJoystick(e) {
   let x = e.clientX - rect.left - rect.width / 2;
   let y = e.clientY - rect.top - rect.height / 2;
 
-  const length = Math.hypot(x, y);
+  const distance = Math.hypot(x, y);
   const max = 36;
 
-  if (length > max) {
-    x *= max / length;
-    y *= max / length;
+  if (distance > max) {
+    x *= max / distance;
+    y *= max / distance;
   }
 
   moveX = x / max;
@@ -129,6 +154,7 @@ renderer.domElement.addEventListener("pointermove", e => {
 
   yaw -= (e.clientX - lastX) * 0.004;
   pitch -= (e.clientY - lastY) * 0.004;
+
   pitch = THREE.MathUtils.clamp(pitch, -1.4, 1.4);
 
   lastX = e.clientX;
@@ -180,8 +206,13 @@ function animate() {
     Math.sin(yaw) * side
   ) * speed;
 
-  camera.position.x = THREE.MathUtils.clamp(camera.position.x, -49, 49);
-  camera.position.z = THREE.MathUtils.clamp(camera.position.z, -49, 49);
+  camera.position.x = THREE.MathUtils.clamp(
+    camera.position.x, -49, 49
+  );
+
+  camera.position.z = THREE.MathUtils.clamp(
+    camera.position.z, -49, 49
+  );
 
   camera.rotation.order = "YXZ";
   camera.rotation.y = yaw;
