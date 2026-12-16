@@ -1,6 +1,7 @@
 export function createWeather(THREE, scene) {
   const DAY_LENGTH = 20 * 60;
-  let elapsed = 0;
+  // Bắt đầu vào lúc 10h sáng -> mặt trời đã lên cao khi vào game
+  let elapsed = (10 - 6) / 24 * DAY_LENGTH;
 
   const sky = new THREE.Color();
   const fogColor = new THREE.Color();
@@ -21,14 +22,71 @@ export function createWeather(THREE, scene) {
   scene.add(sunLight.target);
   scene.add(moonLight.target);
 
-  // MẶT TRỜI
-  const sun = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(7, 1),
-    new THREE.MeshBasicMaterial({ color: 0xffd58a })
-  );
-  scene.add(sun);
+  // ==========================================
+  // MẶT TRỜI ĐẸP HƠN (CORE + QUẦNG SÁNG)
+  // ==========================================
 
+  const sunGroup = new THREE.Group();
+
+  // Lõi mặt trời
+  const sunCore = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(7, 2),
+    new THREE.MeshBasicMaterial({
+      color: 0xfff1c4,
+      fog: false
+    })
+  );
+  sunGroup.add(sunCore);
+
+  // Quầng sáng trong
+  const sunInnerGlow = new THREE.Mesh(
+    new THREE.SphereGeometry(13, 24, 24),
+    new THREE.MeshBasicMaterial({
+      color: 0xffd27a,
+      transparent: true,
+      opacity: 0.35,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false
+    })
+  );
+  sunGroup.add(sunInnerGlow);
+
+  // Quầng sáng ngoài
+  const sunOuterGlow = new THREE.Mesh(
+    new THREE.SphereGeometry(24, 24, 24),
+    new THREE.MeshBasicMaterial({
+      color: 0xffb347,
+      transparent: true,
+      opacity: 0.14,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false
+    })
+  );
+  sunGroup.add(sunOuterGlow);
+
+  // Vòng hào quang mỏng
+  const sunHalo = new THREE.Mesh(
+    new THREE.RingGeometry(8, 16, 48),
+    new THREE.MeshBasicMaterial({
+      color: 0xffe0a3,
+      transparent: true,
+      opacity: 0.22,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false
+    })
+  );
+  sunGroup.add(sunHalo);
+
+  scene.add(sunGroup);
+
+  // ==========================================
   // MẶT TRĂNG
+  // ==========================================
+
   const moon = new THREE.Mesh(
     new THREE.IcosahedronGeometry(5, 1),
     new THREE.MeshBasicMaterial({ color: 0xdce8ff })
@@ -222,13 +280,26 @@ export function createWeather(THREE, scene) {
     }
 
     // MẶT TRỜI VÀ MẶT TRĂNG
-    placeSkyObject(sun, sunPos);
+    placeSkyObject(sunGroup, sunPos);
     placeSkyObject(moon, moonPos);
 
-    sun.visible = hour >= 6 && hour <= 18;
-    moon.visible = !sun.visible;
+    sunGroup.visible = hour >= 6 && hour <= 18;
+    moon.visible = !sunGroup.visible;
 
-    sunLight.position.copy(sun.position);
+    // Mặt trời luôn hướng về camera để quầng sáng không bị lệch
+    if (camera) {
+      sunGroup.lookAt(camera.position);
+    }
+
+    // Quầng sáng phản ứng nhẹ với mưa và độ cao mặt trời
+    const sunElevation = THREE.MathUtils.clamp(sunPos.y / 100, 0, 1);
+    const weatherDim = 1 - rainLevel * 0.45;
+
+    sunInnerGlow.material.opacity = 0.35 * (0.6 + sunElevation * 0.4) * weatherDim;
+    sunOuterGlow.material.opacity = 0.14 * (0.6 + sunElevation * 0.4) * weatherDim;
+    sunHalo.material.opacity = 0.22 * (0.5 + sunElevation * 0.5) * weatherDim;
+
+    sunLight.position.copy(sunGroup.position);
     moonLight.position.copy(moon.position);
 
     sunLight.target.position.set(cx, cy, cz);
@@ -318,4 +389,4 @@ export function createWeather(THREE, scene) {
       return rainLevel;
     }
   };
-}
+      }
