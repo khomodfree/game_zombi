@@ -28,7 +28,6 @@ export function createWeather(THREE, scene) {
 
   const sunGroup = new THREE.Group();
 
-  // Lõi mặt trời
   const sunCore = new THREE.Mesh(
     new THREE.IcosahedronGeometry(7, 2),
     new THREE.MeshBasicMaterial({
@@ -38,7 +37,6 @@ export function createWeather(THREE, scene) {
   );
   sunGroup.add(sunCore);
 
-  // Quầng sáng trong
   const sunInnerGlow = new THREE.Mesh(
     new THREE.SphereGeometry(13, 24, 24),
     new THREE.MeshBasicMaterial({
@@ -52,7 +50,6 @@ export function createWeather(THREE, scene) {
   );
   sunGroup.add(sunInnerGlow);
 
-  // Quầng sáng ngoài
   const sunOuterGlow = new THREE.Mesh(
     new THREE.SphereGeometry(24, 24, 24),
     new THREE.MeshBasicMaterial({
@@ -66,7 +63,6 @@ export function createWeather(THREE, scene) {
   );
   sunGroup.add(sunOuterGlow);
 
-  // Vòng hào quang mỏng
   const sunHalo = new THREE.Mesh(
     new THREE.RingGeometry(8, 16, 48),
     new THREE.MeshBasicMaterial({
@@ -262,36 +258,23 @@ export function createWeather(THREE, scene) {
     const cy = camera ? camera.position.y : 0;
     const cz = camera ? camera.position.z : 0;
 
-    // HƯỚNG NHÌN NGANG CỦA CAMERA
-    const yaw = camera ? camera.rotation.y : 0;
+    // Đặt mặt trời/mặt trăng theo vị trí người chơi,
+    // KHÔNG theo hướng nhìn của camera
+    sunGroup.position.set(
+      cx + sunPos.x,
+      cy + sunPos.y,
+      cz
+    );
 
-    const forwardX = -Math.sin(yaw);
-    const forwardZ = -Math.cos(yaw);
-
-    const rightX = Math.cos(yaw);
-    const rightZ = -Math.sin(yaw);
-
-    function placeSkyObject(object, position) {
-      object.position.set(
-        cx + forwardX * 140 + rightX * position.x,
-        cy + position.y,
-        cz + forwardZ * 140 + rightZ * position.x
-      );
-    }
-
-    // MẶT TRỜI VÀ MẶT TRĂNG
-    placeSkyObject(sunGroup, sunPos);
-    placeSkyObject(moon, moonPos);
+    moon.position.set(
+      cx + moonPos.x,
+      cy + moonPos.y,
+      cz
+    );
 
     sunGroup.visible = hour >= 6 && hour <= 18;
     moon.visible = !sunGroup.visible;
 
-    // Mặt trời luôn hướng về camera để quầng sáng không bị lệch
-    if (camera) {
-      sunGroup.lookAt(camera.position);
-    }
-
-    // Quầng sáng phản ứng nhẹ với mưa và độ cao mặt trời
     const sunElevation = THREE.MathUtils.clamp(sunPos.y / 100, 0, 1);
     const weatherDim = 1 - rainLevel * 0.45;
 
@@ -389,4 +372,4 @@ export function createWeather(THREE, scene) {
       return rainLevel;
     }
   };
-      }
+    }
