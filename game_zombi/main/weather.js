@@ -1,10 +1,7 @@
 export function createWeather(THREE, scene) {
   const DAY_LENGTH = 20 * 60;
 
-  // ==========================================
-  // VÀO GAME ĐÚNG 12H TRƯA (SÁNG RÕ)
-  // elapsed tính từ 6h sáng, nên 12h trưa = (12 - 6)/24 * DAY_LENGTH
-  // ==========================================
+  // Vào game đúng 12h trưa
   let elapsed = (12 - 6) / 24 * DAY_LENGTH;
 
   const sky = new THREE.Color();
@@ -12,13 +9,13 @@ export function createWeather(THREE, scene) {
 
   // ÁNH SÁNG
   const ambient = new THREE.HemisphereLight(
-    0xc5d9e8,
-    0x514b42,
+    0xffe4bd,
+    0x5c4a38,
     0.75
   );
   scene.add(ambient);
 
-  const sunLight = new THREE.DirectionalLight(0xfff1cf, 0);
+  const sunLight = new THREE.DirectionalLight(0xffd28a, 0);
   const moonLight = new THREE.DirectionalLight(0x9bb9e8, 0);
 
   scene.add(sunLight);
@@ -27,33 +24,33 @@ export function createWeather(THREE, scene) {
   scene.add(moonLight.target);
 
   // ==========================================
-  // TEXTURE MẶT TRỜI TỪ FILE
+  // TEXTURE MẶT TRỜI
   // ==========================================
   const textureLoader = new THREE.TextureLoader();
   const sunTexture = textureLoader.load("game_zombi/texture/sun.png");
 
-  // Dùng Sprite để ảnh luôn hướng về camera, không bị lật
   const sunSpriteMaterial = new THREE.SpriteMaterial({
     map: sunTexture,
     transparent: true,
     depthWrite: false,
     fog: false,
-    blending: THREE.AdditiveBlending
+    blending: THREE.AdditiveBlending,
+    color: 0xffd796
   });
 
   const sunSprite = new THREE.Sprite(sunSpriteMaterial);
-  // Kích thước mặt trời khi treo cao (đơn vị world)
-  sunSprite.scale.set(95, 95, 1);
+  // Thu nhỏ lại cho vừa mắt (trước đó 95 quá to)
+  sunSprite.scale.set(38, 38, 1);
 
   const sunGroup = new THREE.Group();
   sunGroup.add(sunSprite);
   scene.add(sunGroup);
 
   // ==========================================
-  // MẶT TRĂNG (giữ dạng mesh, hoặc có thể thay texture nếu muốn)
+  // MẶT TRĂNG
   // ==========================================
   const moon = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(14, 1),
+    new THREE.IcosahedronGeometry(9, 1),
     new THREE.MeshBasicMaterial({
       color: 0xdce8ff,
       fog: false
@@ -61,10 +58,10 @@ export function createWeather(THREE, scene) {
   );
   scene.add(moon);
 
-  // MÂY LOW-POLY (y: 55 - 85)
+  // MÂY LOW-POLY
   const clouds = [];
   const cloudMaterial = new THREE.MeshLambertMaterial({
-    color: 0xe0e4e2,
+    color: 0xffe9cf,
     flatShading: true
   });
 
@@ -115,7 +112,7 @@ export function createWeather(THREE, scene) {
   );
 
   const rainMaterial = new THREE.PointsMaterial({
-    color: 0xb9d9ee,
+    color: 0xd9c2a8,
     size: 0.13,
     transparent: true,
     opacity: 0,
@@ -126,22 +123,23 @@ export function createWeather(THREE, scene) {
   rain.frustumCulled = false;
   scene.add(rain);
 
-  // MÀU TRỜI
+  // ==========================================
+  // MÀU TRỜI CAM VÀNG
+  // ==========================================
   const skyKeys = [
-    [0, 0x07101e],
-    [4, 0x111d32],
-    [5, 0x34445a],
-    [6, 0x8c7770],
-    [7, 0xa8a99b],
-    [10, 0x8ebbd4],
-    [12, 0x78b4dc],
-    [14, 0x83b4d0],
-    [16, 0xd69b75],
-    [17, 0xe58c61],
-    [18, 0xb75e50],
-    [19, 0x27364d],
-    [21, 0x101a30],
-    [24, 0x07101e]
+    [0, 0x120e18],
+    [4, 0x241a22],
+    [5, 0x5a3d35],
+    [6, 0xb56f4a],
+    [7, 0xdc9a5e],
+    [9, 0xf0b56d],
+    [12, 0xf5c47a],
+    [15, 0xeeaa62],
+    [17, 0xd97c45],
+    [18, 0xa8553a],
+    [19, 0x4a3238],
+    [21, 0x1d1724],
+    [24, 0x120e18]
   ];
 
   function getSkyColor(hour) {
@@ -191,12 +189,10 @@ export function createWeather(THREE, scene) {
     rainMaterial.opacity = rainLevel * 0.7;
   }
 
-  // ==========================================
-  // QUỸ ĐẠO MẶT TRỜI: LUÔN CAO TRÊN ĐẦU (y >= 260)
-  // ==========================================
+  // QUỸ ĐẠO MẶT TRỜI
   const SUN_RADIUS_X = 80;
   const SUN_MIN_Y = 260;
-  const SUN_MAX_Y = 420;
+  const SUN_MAX_Y = 400;
 
   function getSunPosition(hour) {
     const progress = THREE.MathUtils.clamp((hour - 6) / 12, 0, 1);
@@ -210,9 +206,6 @@ export function createWeather(THREE, scene) {
     };
   }
 
-  // ==========================================
-  // CẬP NHẬT
-  // ==========================================
   function update(delta, camera) {
     elapsed += delta;
 
@@ -226,8 +219,7 @@ export function createWeather(THREE, scene) {
     const cy = camera ? camera.position.y : 0;
     const cz = camera ? camera.position.z : 0;
 
-    // Treo cố định trên đầu người chơi theo X/Z,
-    // KHÔNG theo hướng nhìn camera -> quay đầu không bị trôi
+    // Treo trên đầu theo X/Z người chơi, không theo hướng nhìn
     sunGroup.position.set(cx + sunPos.x, sunPos.y, cz + sunPos.z);
     moon.position.set(cx + moonPos.x, moonPos.y, cz + moonPos.z);
 
@@ -235,7 +227,6 @@ export function createWeather(THREE, scene) {
     sunGroup.visible = isDay;
     moon.visible = !isDay;
 
-    // Daylight tính từ độ cao mặt trời
     const daylight = THREE.MathUtils.clamp(
       Math.sin(THREE.MathUtils.clamp((hour - 6) / 12, 0, 1) * Math.PI),
       0,
@@ -250,49 +241,41 @@ export function createWeather(THREE, scene) {
 
     const weatherDim = 1 - rainLevel * 0.35;
 
-    // Độ mờ của sprite khi mưa / sáng sớm
     sunSpriteMaterial.opacity = THREE.MathUtils.clamp(
       0.35 + daylight * 0.65,
       0,
       1
     ) * weatherDim;
 
-    // Hướng sáng
     sunLight.position.set(cx + sunPos.x, sunPos.y, cz + sunPos.z);
     moonLight.position.set(cx + moonPos.x, moonPos.y, cz + moonPos.z);
 
     sunLight.target.position.set(cx, cy, cz);
     moonLight.target.position.set(cx, cy, cz);
 
-    // ==========================================
-    // ĐỘ SÁNG: TRƯA RẤT SÁNG, ĐÊM TỐI HẲN
-    // ==========================================
-    sunLight.intensity = daylight * 3.4 * weatherDim;
+    sunLight.intensity = daylight * 3.2 * weatherDim;
     moonLight.intensity = moonlight * 0.14;
     ambient.intensity =
-      0.025 + daylight * 0.8 * weatherDim + moonlight * 0.05;
+      0.03 + daylight * 0.78 * weatherDim + moonlight * 0.05;
 
-    // Màu trời
+    // Màu trời cam vàng, khi mưa ngả xám nâu
     sky.copy(getSkyColor(hour));
-    sky.lerp(new THREE.Color(0x596772), rainLevel * 0.45);
+    sky.lerp(new THREE.Color(0x6e5c4c), rainLevel * 0.45);
     scene.background = sky;
 
-    // Sương
     if (!scene.fog || !scene.fog.isFogExp2) {
-      scene.fog = new THREE.FogExp2(0x87a1ad, 0.0018);
+      scene.fog = new THREE.FogExp2(0xd9a066, 0.0018);
     }
 
     fogColor.copy(sky);
     scene.fog.color.copy(fogColor);
     scene.fog.density = 0.0018 + rainLevel * 0.002;
 
-    // Mây
     for (const cloud of clouds) {
       cloud.position.x += cloud.userData.speed * delta;
       if (cloud.position.x > 260) cloud.position.x = -260;
     }
 
-    // Mưa
     rain.position.set(cx, 0, cz);
 
     const positions = rainGeometry.attributes.position.array;
@@ -326,4 +309,4 @@ export function createWeather(THREE, scene) {
       return rainLevel;
     }
   };
-                                  }
+    }
