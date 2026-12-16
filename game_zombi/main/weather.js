@@ -6,14 +6,20 @@ export function createWeather(THREE, scene) {
   const fogColor = new THREE.Color();
 
   // ÁNH SÁNG
-  const ambient = new THREE.HemisphereLight(0xc5d9e8, 0x514b42, 0.7);
+  const ambient = new THREE.HemisphereLight(
+    0xc5d9e8,
+    0x514b42,
+    0.7
+  );
   scene.add(ambient);
 
   const sunLight = new THREE.DirectionalLight(0xffe5bd, 0);
-  scene.add(sunLight);
-
   const moonLight = new THREE.DirectionalLight(0x9bb9e8, 0);
+
+  scene.add(sunLight);
   scene.add(moonLight);
+  scene.add(sunLight.target);
+  scene.add(moonLight.target);
 
   // MẶT TRỜI
   const sun = new THREE.Mesh(
@@ -119,7 +125,10 @@ export function createWeather(THREE, scene) {
     let b = skyKeys[1];
 
     for (let i = 0; i < skyKeys.length - 1; i++) {
-      if (hour >= skyKeys[i][0] && hour <= skyKeys[i + 1][0]) {
+      if (
+        hour >= skyKeys[i][0] &&
+        hour <= skyKeys[i + 1][0]
+      ) {
         a = skyKeys[i];
         b = skyKeys[i + 1];
         break;
@@ -166,14 +175,17 @@ export function createWeather(THREE, scene) {
 
   // QUỸ ĐẠO MẶT TRỜI
   function getSunPosition(hour) {
-    const progress = (hour - 6) / 12;
+    const progress = THREE.MathUtils.clamp(
+      (hour - 6) / 12,
+      0,
+      1
+    );
+
     const angle = progress * Math.PI;
 
-    const radius = 150;
-
     return {
-      x: Math.cos(angle) * radius,
-      y: Math.sin(angle) * radius
+      x: Math.cos(angle) * 45,
+      y: Math.sin(angle) * 100
     };
   }
 
@@ -192,18 +204,26 @@ export function createWeather(THREE, scene) {
     const cy = camera ? camera.position.y : 0;
     const cz = camera ? camera.position.z : 0;
 
-    // MẶT TRỜI VÀ MẶT TRĂNG
-    sun.position.set(
-      cx + sunPos.x,
-      cy + sunPos.y,
-      cz - 140
-    );
+    // HƯỚNG NHÌN NGANG CỦA CAMERA
+    const yaw = camera ? camera.rotation.y : 0;
 
-    moon.position.set(
-      cx + moonPos.x,
-      cy + moonPos.y,
-      cz - 140
-    );
+    const forwardX = -Math.sin(yaw);
+    const forwardZ = -Math.cos(yaw);
+
+    const rightX = Math.cos(yaw);
+    const rightZ = -Math.sin(yaw);
+
+    function placeSkyObject(object, position) {
+      object.position.set(
+        cx + forwardX * 140 + rightX * position.x,
+        cy + position.y,
+        cz + forwardZ * 140 + rightZ * position.x
+      );
+    }
+
+    // MẶT TRỜI VÀ MẶT TRĂNG
+    placeSkyObject(sun, sunPos);
+    placeSkyObject(moon, moonPos);
 
     sun.visible = hour >= 6 && hour <= 18;
     moon.visible = !sun.visible;
@@ -211,15 +231,18 @@ export function createWeather(THREE, scene) {
     sunLight.position.copy(sun.position);
     moonLight.position.copy(moon.position);
 
-    // ÁNH SÁNG TỰ NHIÊN
+    sunLight.target.position.set(cx, cy, cz);
+    moonLight.target.position.set(cx, cy, cz);
+
+    // ÁNH SÁNG
     const daylight = THREE.MathUtils.clamp(
-      sunPos.y / 110,
+      sunPos.y / 100,
       0,
       1
     );
 
     const moonlight = THREE.MathUtils.clamp(
-      moonPos.y / 110,
+      moonPos.y / 100,
       0,
       1
     );
@@ -234,7 +257,10 @@ export function createWeather(THREE, scene) {
 
     // MÀU TRỜI
     sky.copy(getSkyColor(hour));
-    sky.lerp(new THREE.Color(0x596772), rainLevel * 0.48);
+    sky.lerp(
+      new THREE.Color(0x596772),
+      rainLevel * 0.48
+    );
 
     scene.background = sky;
 
@@ -264,7 +290,9 @@ export function createWeather(THREE, scene) {
     for (let i = 0; i < rainCount; i++) {
       const index = i * 3;
 
-      positions[index + 1] -= delta * (25 + rainLevel * 25);
+      positions[index + 1] -=
+        delta * (25 + rainLevel * 25);
+
       positions[index] -= delta * 2;
 
       if (positions[index + 1] < 0) {
