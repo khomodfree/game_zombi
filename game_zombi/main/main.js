@@ -1,4 +1,5 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { createWeather } from './weather.js';
 
 // ==========================================
 // DEAD ZONE
@@ -36,11 +37,8 @@ renderer.domElement.style.inset = "0";
 renderer.domElement.style.zIndex = "0";
 document.body.prepend(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xc9e8ff, 0x59634a, 2));
-
-const sunlight = new THREE.DirectionalLight(0xffe5bd, 1.5);
-sunlight.position.set(-100, 180, -80);
-scene.add(sunlight);
+// HỆ THỐNG THỜI TIẾT
+const weather = createWeather(THREE, scene);
 
 // ==========================================
 // RANDOM
@@ -97,7 +95,6 @@ function getHeight(x, z) {
   return h;
 }
 
-// Dựng địa hình trực tiếp trên mặt phẳng XZ.
 const terrainGeometry = new THREE.PlaneGeometry(
   MAP_SIZE, MAP_SIZE, SEGMENTS, SEGMENTS
 );
@@ -126,7 +123,7 @@ terrain.rotation.x = -Math.PI / 2;
 scene.add(terrain);
 
 // ==========================================
-// TREES
+// TREES (CÓ HITBOX)
 // ==========================================
 
 const treeGroup = new THREE.Group();
@@ -145,6 +142,8 @@ const leafMaterials = [
   new THREE.MeshLambertMaterial({ color: 0x426d3c, flatShading: true }),
   new THREE.MeshLambertMaterial({ color: 0x547d43, flatShading: true })
 ];
+
+const treeHitboxes = [];
 
 function createTree(x, z, seed) {
   const tree = new THREE.Group();
@@ -169,6 +168,9 @@ function createTree(x, z, seed) {
   tree.position.set(x, getHeight(x, z), z);
   tree.rotation.y = random(seed + 100) * Math.PI * 2;
   treeGroup.add(tree);
+
+  const hitRadius = 0.55 * scale;
+  treeHitboxes.push({ x, z, radius: hitRadius });
 }
 
 let treeCount = 0;
@@ -192,52 +194,6 @@ for (let x = -230; x <= 230 && treeCount < 420; x += 12) {
 }
 
 // ==========================================
-// CLOUDS
-// ==========================================
-
-const cloudGroup = new THREE.Group();
-scene.add(cloudGroup);
-
-const cloudMaterial = new THREE.MeshLambertMaterial({
-  color: 0xf1f4ee,
-  flatShading: true
-});
-
-function createCloud(x, y, z, seed) {
-  const cloud = new THREE.Group();
-
-  for (let i = 0; i < 5; i++) {
-    const size = 4 + random(seed + i) * 5;
-
-    const puff = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(size, 0),
-      cloudMaterial
-    );
-
-    puff.position.set(
-      (random(seed + i * 4) - 0.5) * 15,
-      random(seed + i * 7) * 3,
-      (random(seed + i * 9) - 0.5) * 10
-    );
-
-    cloud.add(puff);
-  }
-
-  cloud.position.set(x, y, z);
-  cloud.userData.speed = 1 + random(seed) * 2;
-  cloudGroup.add(cloud);
-}
-
-for (let i = 0; i < 18; i++) {
-  createCloud(
-    (random(i + 10) - 0.5) * 600,
-    65 + random(i + 20) * 35,
-    (random(i + 30) - 0.5) * 600,
-    i * 100
-  );
-}
-
-// ==========================================
 // PLAYER
 // ==========================================
 
@@ -252,7 +208,8 @@ let crouching = false;
 let running = false;
 let stamina = 100;
 let hasKnife = false;
-let attackCooldown = 0;
+
+const PLAYER_RADIUS = 0.38;
 
 const keys = {};
 
@@ -388,12 +345,41 @@ if (joystick) {
 let lookId = null;
 let lastX = 0;
 let lastY = 0;
+let isPointerLocked = false;
+
+renderer.domElement.addEventListener("click", () => {
+  if (!isPointerLocked && document.pointerLockElement !== renderer.domElement) {
+    renderer.domElement.requestPointerLock?.();
+  }
+});
+
+document.addEventListener("pointerlockchange", () => {
+  isPointerLocked = document.pointerLockElement === renderer.domElement;
+});
+
+document.addEventListener("mousemove", e => {
+  if (!isPointerLocked) return;
+
+  yaw -= e.movementX * 0.0022;
+  pitch -= e.movementY * 0.0022;
+  pitch = THREE.MathUtils.clamp(pitch, -1.4, 1.4);
+});
 
 renderer.domElement.addEventListener("pointerdown", e => {
-  if (e.pointerType === "mouse") return;
-  lookId = e.pointerId;
-  lastX = e.clientX;
-  lastY = e.clientY;
+  if (e.pointerType === "mouse") {
+    if (!isPointerLocked && e.button === 0) {
+      lookId = e.pointerId;
+      lastX = e.clientX;
+      lastY = e.clientY;
+    }
+    return;
+  }
+
+  if (e.pointerType !== "mouse") {
+    lookId = e.pointerId;
+    lastX = e.clientX;
+    lastY = e.clientY;
+  }
 });
 
 renderer.domElement.addEventListener("pointermove", e => {
@@ -437,6 +423,7 @@ function toggleCrouch() {
 }
 
 const jumpBtn = getElement("jumpBtn");
+
 if (jumpBtn) {
   jumpBtn.addEventListener("pointerdown", e => {
     e.preventDefault();
@@ -464,6 +451,7 @@ if (runBtn) {
 }
 
 const crouchBtn = getElement("crouchBtn");
+
 if (crouchBtn) {
   crouchBtn.addEventListener("pointerdown", e => {
     e.preventDefault();
@@ -546,69 +534,6 @@ createItem("Đồ hộp", -4, -7, 0xc68b3d, "food");
 createItem("Điện thoại", 4, -9, 0x20252c, "phone");
 
 // ==========================================
-// ZOMBIES
-// ==========================================
-
-const zombies = [];
-const zombieGroup = new THREE.Group();
-scene.add(zombieGroup);
-
-const zombieMaterials = {
-  skin: new THREE.MeshLambertMaterial({ color: 0x81956d, flatShading: true }),
-  clothes: new THREE.MeshLambertMaterial({ color: 0x514b43, flatShading: true }),
-  dark: new THREE.MeshLambertMaterial({ color: 0x282d29, flatShading: true })
-};
-
-function createZombie(x, z) {
-  const zombie = new THREE.Group();
-
-  const body = new THREE.Mesh(
-    new THREE.BoxGeometry(0.65, 1, 0.38),
-    zombieMaterials.clothes
-  );
-  body.position.y = 1.15;
-  zombie.add(body);
-
-  const head = new THREE.Mesh(
-    new THREE.BoxGeometry(0.48, 0.48, 0.45),
-    zombieMaterials.skin
-  );
-  head.position.y = 1.95;
-  zombie.add(head);
-
-  const armGeometry = new THREE.BoxGeometry(0.2, 0.85, 0.22);
-
-  const leftArm = new THREE.Mesh(armGeometry, zombieMaterials.skin);
-  leftArm.position.set(-0.45, 1.3, -0.2);
-  leftArm.rotation.x = -0.7;
-  zombie.add(leftArm);
-
-  const rightArm = new THREE.Mesh(armGeometry, zombieMaterials.skin);
-  rightArm.position.set(0.45, 1.3, -0.2);
-  rightArm.rotation.x = -0.7;
-  zombie.add(rightArm);
-
-  const legGeometry = new THREE.BoxGeometry(0.23, 0.8, 0.25);
-
-  const leftLeg = new THREE.Mesh(legGeometry, zombieMaterials.dark);
-  leftLeg.position.set(-0.18, 0.4, 0);
-  zombie.add(leftLeg);
-
-  const rightLeg = new THREE.Mesh(legGeometry, zombieMaterials.dark);
-  rightLeg.position.set(0.18, 0.4, 0);
-  zombie.add(rightLeg);
-
-  zombie.position.set(x, getHeight(x, z), z);
-  zombie.userData.health = 3;
-  zombie.userData.dead = false;
-
-  zombieGroup.add(zombie);
-  zombies.push(zombie);
-}
-
-createZombie(0, -17);
-
-// ==========================================
 // TARGET / ACTION
 // ==========================================
 
@@ -653,61 +578,13 @@ function collectItem(item) {
   }
 }
 
-function attackZombie() {
-  if (!hasKnife) {
-    showToast("Bạn chưa có dao!");
-    return;
-  }
-
-  if (attackCooldown > 0) return;
-
-  attackCooldown = 0.65;
-  raycaster.setFromCamera(center, camera);
-
-  const meshes = [];
-
-  for (const zombie of zombies) {
-    if (!zombie.userData.dead) {
-      zombie.traverse(child => {
-        if (child.isMesh) meshes.push(child);
-      });
-    }
-  }
-
-  const hits = raycaster.intersectObjects(meshes, false);
-
-  if (hits.length && hits[0].distance <= 3.2) {
-    let target = hits[0].object;
-
-    while (target && target.userData.health === undefined) {
-      target = target.parent;
-    }
-
-    if (target && !target.userData.dead) {
-      target.userData.health--;
-
-      if (target.userData.health <= 0) {
-        target.userData.dead = true;
-        zombieGroup.remove(target);
-        showToast("Zombie đã bị hạ!");
-      } else {
-        showToast("Đã đánh trúng zombie!");
-      }
-
-      return;
-    }
-  }
-
-  showToast("Không có zombie trong tầm đánh!");
-}
-
 function performAction() {
   const target = getTarget();
 
   if (target) {
     collectItem(target);
   } else {
-    attackZombie();
+    showToast("Không có gì để nhặt!");
   }
 }
 
@@ -725,6 +602,38 @@ addEventListener("keydown", e => {
 });
 
 // ==========================================
+// VA CHẠM CÂY
+// ==========================================
+
+function resolveTreeCollisions(x, z) {
+  let resolvedX = x;
+  let resolvedZ = z;
+
+  for (let i = 0; i < treeHitboxes.length; i++) {
+    const tree = treeHitboxes[i];
+    const dx = resolvedX - tree.x;
+    const dz = resolvedZ - tree.z;
+    const minDist = PLAYER_RADIUS + tree.radius;
+
+    if (Math.abs(dx) > minDist || Math.abs(dz) > minDist) continue;
+
+    const dist = Math.hypot(dx, dz);
+
+    if (dist < minDist) {
+      if (dist > 0.0001) {
+        const push = (minDist - dist) / dist;
+        resolvedX += dx * push;
+        resolvedZ += dz * push;
+      } else {
+        resolvedX += minDist;
+      }
+    }
+  }
+
+  return [resolvedX, resolvedZ];
+}
+
+// ==========================================
 // GAME LOOP
 // ==========================================
 
@@ -734,6 +643,9 @@ function animate() {
   requestAnimationFrame(animate);
 
   const delta = Math.min(clock.getDelta(), 0.05);
+
+  // CẬP NHẬT THỜI TIẾT
+  weather.update(delta, camera);
 
   let forward = 0;
   let side = 0;
@@ -770,18 +682,23 @@ function animate() {
 
   const speed = playerSpeed * delta;
 
-  camera.position.x += (
+  let nextX = camera.position.x + (
     -Math.sin(yaw) * forward +
     Math.cos(yaw) * side
   ) * speed;
 
-  camera.position.z += (
+  let nextZ = camera.position.z + (
     -Math.cos(yaw) * forward -
     Math.sin(yaw) * side
   ) * speed;
 
-  camera.position.x = THREE.MathUtils.clamp(camera.position.x, -245, 245);
-  camera.position.z = THREE.MathUtils.clamp(camera.position.z, -245, 245);
+  nextX = THREE.MathUtils.clamp(nextX, -245, 245);
+  nextZ = THREE.MathUtils.clamp(nextZ, -245, 245);
+
+  [nextX, nextZ] = resolveTreeCollisions(nextX, nextZ);
+
+  camera.position.x = nextX;
+  camera.position.z = nextZ;
 
   if (!grounded) {
     jumpVelocity -= 19 * delta;
@@ -820,37 +737,6 @@ function animate() {
     item.rotation.y += delta * 0.5;
   }
 
-  for (const zombie of zombies) {
-    if (zombie.userData.dead) continue;
-
-    const dx = camera.position.x - zombie.position.x;
-    const dz = camera.position.z - zombie.position.z;
-    const distance = Math.hypot(dx, dz);
-
-    if (distance < 24 && distance > 1.8) {
-      const zombieSpeed = 1.25 * delta;
-
-      zombie.position.x += dx / distance * zombieSpeed;
-      zombie.position.z += dz / distance * zombieSpeed;
-
-      zombie.rotation.y = Math.atan2(-dx, -dz);
-    }
-
-    zombie.position.y = getHeight(zombie.position.x, zombie.position.z);
-  }
-
-  if (attackCooldown > 0) {
-    attackCooldown = Math.max(0, attackCooldown - delta);
-  }
-
-  for (const cloud of cloudGroup.children) {
-    cloud.position.x += cloud.userData.speed * delta;
-
-    if (cloud.position.x > 330) {
-      cloud.position.x = -330;
-    }
-  }
-
   updateStaminaUI();
   renderer.render(scene, camera);
 }
@@ -867,7 +753,6 @@ addEventListener("resize", () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// Báo lỗi nếu WebGL bị mất trong lúc chơi.
 renderer.domElement.addEventListener("webglcontextlost", e => {
   e.preventDefault();
   showToast("WebGL bị gián đoạn. Hãy tải lại game.");
