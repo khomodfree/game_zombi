@@ -4,11 +4,10 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87958f);
 
-// CAMERA FPS
+// CAMERA
 const camera = new THREE.PerspectiveCamera(
   75, innerWidth / innerHeight, 0.1, 200
 );
-
 camera.position.set(0, 1.7, 0);
 
 // RENDERER
@@ -16,7 +15,6 @@ const renderer = new THREE.WebGLRenderer({
   antialias: false,
   powerPreference: "low-power"
 });
-
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
 document.body.appendChild(renderer.domElement);
@@ -26,8 +24,7 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x66705e, 2));
 
 // GROUND MATERIAL
 const groundMaterial = new THREE.MeshBasicMaterial({
-  color: 0x69745e,
-  side: THREE.DoubleSide
+  color: 0xffffff
 });
 
 // GRASS TEXTURE
@@ -40,27 +37,22 @@ loader.load(
     texture.wrapS = THREE.RepeatWrapping;
     texture.wrapT = THREE.RepeatWrapping;
     texture.repeat.set(20, 20);
+
     groundMaterial.map = texture;
-    groundMaterial.color.set(0xffffff);
     groundMaterial.needsUpdate = true;
   },
   undefined,
-  error => console.error("Không tải được co.jpg", error)
+  error => console.error("Lỗi tải texture cỏ:", error)
 );
 
-// GROUND 100x100
+// GROUND
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(100, 100),
   groundMaterial
 );
-
 ground.rotation.x = -Math.PI / 2;
-ground.position.y = 0;
 scene.add(ground);
 
-// BOUNDARY GRID
-const grid = new THREE.GridHelper(100, 20, 0x59634f, 0x59634f);
-grid.position.y = 0.02
 // KEYBOARD
 const keys = {};
 
@@ -137,7 +129,6 @@ renderer.domElement.addEventListener("pointermove", e => {
 
   yaw -= (e.clientX - lastX) * 0.004;
   pitch -= (e.clientY - lastY) * 0.004;
-
   pitch = THREE.MathUtils.clamp(pitch, -1.4, 1.4);
 
   lastX = e.clientX;
