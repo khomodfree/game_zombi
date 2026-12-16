@@ -1,5 +1,6 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { createWeather } from './thoitiet.js';
+import { createZombie, updateZombieAnim } from './zombie.js';
 
 // ==========================================
 // DEAD ZONE
