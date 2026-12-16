@@ -60,9 +60,7 @@ scene.add(ground);
 
 // BOUNDARY GRID
 const grid = new THREE.GridHelper(100, 20, 0x59634f, 0x59634f);
-grid.position.y = 0.02;
-scene.add(grid);
-
+grid.position.y = 0.02
 // KEYBOARD
 const keys = {};
 
