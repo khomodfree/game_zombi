@@ -1,219 +1,830 @@
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+// ==========================================
+// DEAD ZONE - SURVIVAL PROTOTYPE
+// ==========================================
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87b8d5);
+scene.fog = new THREE.Fog(0x87b8d5, 120, 420);
+
+const camera = new THREE.PerspectiveCamera(
+  75, innerWidth / innerHeight, 0.1, 800
+);
+camera.rotation.order = "YXZ";
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: false,
+  powerPreference: "low-power"
+});
+
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = false;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xc9e8ff, 0x59634a, 2));
+
+const sunlight = new THREE.DirectionalLight(0xffe5bd, 1.5);
+sunlight.position.set(-100, 180, -80);
+scene.add(sunlight);
+
+// ==========================================
+// RANDOM
+// ==========================================
+
+function random(seed) {
+  const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+  return value - Math.floor(value);
 }
 
-html, body {
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background: #87958f;
-  touch-action: none;
-  font-family: Arial, sans-serif;
-  user-select: none;
-}
+// ==========================================
+// TERRAIN
+// ==========================================
 
-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  touch-action: none;
-}
+const MAP_SIZE = 500;
+const SEGMENTS = 150;
 
-button {
-  border: 1px solid #ffffff55;
-  color: white;
-  background: #17221dcc;
-  border-radius: 12px;
-  font-weight: bold;
-  touch-action: none;
-}
+const hills = [
+  [-100, 20, 32, 55],
+  [100, 80, 38, 65],
+  [-160, -110, 42, 60],
+  [130, -130, 35, 55],
+  [30, 170, 30, 55],
+  [-40, -190, 48, 65],
+  [190, 160, 40, 60],
+  [-200, 120, 45, 65],
+  [190, -190, 50, 65]
+];
 
-button:active {
-  background: #526c5c;
-  transform: scale(0.95);
-}
+function getHeight(x, z) {
+  let h = 0;
 
-#crosshair {
-  position: fixed;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  color: white;
-  font: 24px Arial;
-  pointer-events: none;
-  text-shadow: 0 1px 4px black;
-  z-index: 5;
-}
+  h += Math.sin(x * 0.018) * 1.5;
+  h += Math.cos(z * 0.016) * 1.5;
+  h += Math.sin((x + z) * 0.012) * 1.2;
 
-#top-info {
-  position: fixed;
-  top: 15px;
-  left: 15px;
-  z-index: 10;
-}
+  for (const [hx, hz, height, size] of hills) {
+    const distance = Math.hypot(x - hx, z - hz);
+    const t = distance / size;
 
-#knife-status {
-  padding: 9px 13px;
-  color: white;
-  background: #101b19bb;
-  border-radius: 8px;
-  font-size: 13px;
-}
-
-#toast {
-  position: fixed;
-  top: 65px;
-  left: 50%;
-  transform: translateX(-50%);
-  color: white;
-  background: #101b19dd;
-  padding: 10px 16px;
-  border-radius: 8px;
-  font-size: 14px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s;
-  z-index: 20;
-  white-space: nowrap;
-}
-
-#fullscreen {
-  position: fixed;
-  top: 14px;
-  right: 14px;
-  width: 43px;
-  height: 43px;
-  font-size: 23px;
-  z-index: 20;
-}
-
-#joystick {
-  position: fixed;
-  width: 120px;
-  height: 120px;
-  bottom: 35px;
-  left: 25px;
-  border: 2px solid #ffffff55;
-  border-radius: 50%;
-  background: #ffffff20;
-  touch-action: none;
-  z-index: 10;
-}
-
-#stick {
-  position: absolute;
-  width: 46px;
-  height: 46px;
-  top: 35px;
-  left: 35px;
-  border-radius: 50%;
-  background: #ffffffaa;
-  pointer-events: none;
-}
-
-#controls {
-  position: fixed;
-  right: 18px;
-  bottom: 25px;
-  display: grid;
-  grid-template-columns: 75px 75px;
-  gap: 9px;
-  z-index: 10;
-}
-
-#controls button {
-  min-height: 48px;
-  font-size: 11px;
-  padding: 5px;
-}
-
-#actionBtn {
-  grid-column: span 2;
-  min-height: 54px !important;
-  background: #79432ddd;
-}
-
-#runBtn {
-  background: #315b43dd;
-}
-
-#jumpBtn {
-  background: #315a79dd;
-}
-
-#crouchBtn {
-  background: #424b4ddd;
-}
-
-#stamina-container {
-  position: fixed;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(210px, 38vw);
-  z-index: 10;
-  pointer-events: none;
-}
-
-.stamina-label {
-  display: flex;
-  justify-content: space-between;
-  color: white;
-  font-size: 10px;
-  font-weight: bold;
-  margin-bottom: 5px;
-  text-shadow: 0 1px 3px black;
-}
-
-#stamina-bg {
-  width: 100%;
-  height: 9px;
-  background: #101010bb;
-  border: 1px solid #ffffff77;
-  border-radius: 20px;
-  overflow: hidden;
-}
-
-#stamina-fill {
-  width: 100%;
-  height: 100%;
-  background: #65d58a;
-  border-radius: 20px;
-  transition: width 0.1s linear;
-}
-
-@media (max-width: 500px) {
-  #joystick {
-    width: 110px;
-    height: 110px;
-    left: 15px;
-    bottom: 25px;
+    if (t < 2.2) {
+      h += height * Math.pow(Math.max(0, 1 - t / 2.2), 1.7);
+    }
   }
 
-  #stick {
-    top: 31px;
-    left: 31px;
+  const edge = Math.max(Math.abs(x), Math.abs(z));
+
+  if (edge > 185) {
+    const t = THREE.MathUtils.clamp((edge - 185) / 65, 0, 1);
+    h += t * 55;
+    h += Math.sin(x * 0.045) * t * 9;
+    h += Math.cos(z * 0.04) * t * 8;
   }
 
-  #controls {
-    right: 10px;
-    bottom: 20px;
-    grid-template-columns: 68px 68px;
+  return h;
+}
+
+const terrainGeometry = new THREE.PlaneGeometry(
+  MAP_SIZE, MAP_SIZE, SEGMENTS, SEGMENTS
+);
+
+const positions = terrainGeometry.attributes.position;
+
+for (let i = 0; i < positions.count; i++) {
+  const x = positions.getX(i);
+  const z = -positions.getY(i);
+  positions.setZ(i, getHeight(x, z));
+}
+
+terrainGeometry.computeVertexNormals();
+
+const terrain = new THREE.Mesh(
+  terrainGeometry,
+  new THREE.MeshLambertMaterial({
+    color: 0x779b55,
+    flatShading: true
+  })
+);
+
+terrain.rotation.x = -Math.PI / 2;
+scene.add(terrain);
+
+// ==========================================
+// TREES
+// ==========================================
+
+const treeGroup = new THREE.Group();
+scene.add(treeGroup);
+
+const trunkGeometry = new THREE.CylinderGeometry(0.35, 0.55, 3, 5);
+const trunkMaterial = new THREE.MeshLambertMaterial({
+  color: 0x725039,
+  flatShading: true
+});
+
+const leafMaterials = [
+  new THREE.MeshLambertMaterial({ color: 0x315b35, flatShading: true }),
+  new THREE.MeshLambertMaterial({ color: 0x426d3c, flatShading: true }),
+  new THREE.MeshLambertMaterial({ color: 0x547d43, flatShading: true })
+];
+
+const leafGeometry = new THREE.ConeGeometry(2.8, 5, 5);
+
+function createTree(x, z, seed) {
+  const tree = new THREE.Group();
+  const height = 0.8 + random(seed) * 0.6;
+  tree.scale.setScalar(height);
+
+  const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
+  trunk.position.y = 1.5;
+  tree.add(trunk);
+
+  for (let i = 0; i < 3; i++) {
+    const leaves = new THREE.Mesh(
+      leafGeometry,
+      leafMaterials[Math.floor(random(seed + i * 13) * leafMaterials.length)]
+    );
+
+    leaves.position.y = 3.2 + i * 1.5;
+    leaves.scale.set(1 - i * 0.12, 1, 1 - i * 0.12);
+    tree.add(leaves);
   }
 
-  #controls button {
-    min-height: 44px;
-    font-size: 10px;
+  tree.position.set(x, getHeight(x, z), z);
+  tree.rotation.y = random(seed + 100) * Math.PI * 2;
+  treeGroup.add(tree);
+}
+
+let treeCount = 0;
+
+for (let x = -230; x <= 230; x += 12) {
+  for (let z = -230; z <= 230; z += 12) {
+    const seed = x * 17 + z * 31;
+    const distance = Math.hypot(x, z);
+
+    if (distance < 65) continue;
+    if (random(seed) > 0.38) continue;
+    if (getHeight(x, z) > 48) continue;
+
+    createTree(
+      x + random(seed + 1) * 5,
+      z + random(seed + 2) * 5,
+      seed
+    );
+
+    treeCount++;
+    if (treeCount >= 420) break;
   }
 
-  #actionBtn {
-    min-height: 50px !important;
+  if (treeCount >= 420) break;
+}
+
+// ==========================================
+// CLOUDS
+// ==========================================
+
+const cloudGroup = new THREE.Group();
+scene.add(cloudGroup);
+
+const cloudMaterial = new THREE.MeshLambertMaterial({
+  color: 0xf1f4ee,
+  flatShading: true
+});
+
+function createCloud(x, y, z, seed) {
+  const cloud = new THREE.Group();
+
+  for (let i = 0; i < 5; i++) {
+    const size = 4 + random(seed + i) * 5;
+
+    const puff = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(size, 0),
+      cloudMaterial
+    );
+
+    puff.position.set(
+      (random(seed + i * 4) - 0.5) * 15,
+      random(seed + i * 7) * 3,
+      (random(seed + i * 9) - 0.5) * 10
+    );
+
+    cloud.add(puff);
   }
 
-  #stamina-container {
-    bottom: 8px;
-    width: 145px;
+  cloud.position.set(x, y, z);
+  cloud.userData.speed = 1 + random(seed) * 2;
+  cloudGroup.add(cloud);
+}
+
+for (let i = 0; i < 18; i++) {
+  createCloud(
+    (random(i + 10) - 0.5) * 600,
+    65 + random(i + 20) * 35,
+    (random(i + 30) - 0.5) * 600,
+    i * 100
+  );
+}
+
+// ==========================================
+// PLAYER
+// ==========================================
+
+camera.position.set(0, getHeight(0, 0) + 1.7, 0);
+
+let yaw = 0;
+let pitch = -0.12;
+
+let jumpHeight = 0;
+let jumpVelocity = 0;
+let grounded = true;
+
+let crouching = false;
+let running = false;
+
+let stamina = 100;
+let hasKnife = false;
+let attackCooldown = 0;
+
+const keys = {};
+
+addEventListener("keydown", e => {
+  keys[e.code] = true;
+
+  if (e.code === "Space") jump();
+  if (e.code === "KeyC") toggleCrouch();
+});
+
+addEventListener("keyup", e => {
+  keys[e.code] = false;
+});
+
+// ==========================================
+// UI
+// ==========================================
+
+const staminaFill = document.getElementById("stamina-fill");
+const staminaText = document.getElementById("staminaText");
+const knifeStatus = document.getElementById("knife-status");
+const toastElement = document.getElementById("toast");
+
+let toastTimer = null;
+
+function showToast(message) {
+  toastElement.textContent = message;
+  toastElement.style.opacity = "1";
+
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toastElement.style.opacity = "0";
+  }, 1600);
+}
+
+function updateStaminaUI() {
+  staminaFill.style.width = stamina + "%";
+  staminaText.textContent = Math.round(stamina) + "%";
+
+  if (stamina < 25) {
+    staminaFill.style.background = "#e45b4f";
+  } else {
+    staminaFill.style.background = "#65d58a";
   }
 }
+
+function updateKnifeUI() {
+  knifeStatus.textContent = hasKnife ? "🔪 Đã có dao" : "🔪 Chưa có dao";
+}
+
+// ==========================================
+// JOYSTICK
+// ==========================================
+
+const joystick = document.getElementById("joystick");
+const stick = document.getElementById("stick");
+
+let moveX = 0;
+let moveY = 0;
+let joyId = null;
+
+function updateJoystick(e) {
+  const rect = joystick.getBoundingClientRect();
+
+  let x = e.clientX - rect.left - rect.width / 2;
+  let y = e.clientY - rect.top - rect.height / 2;
+
+  const distance = Math.hypot(x, y);
+  const max = 36;
+
+  if (distance > max) {
+    x *= max / distance;
+    y *= max / distance;
+  }
+
+  moveX = x / max;
+  moveY = y / max;
+
+  stick.style.transform = `translate(${x}px, ${y}px)`;
+}
+
+joystick.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  joyId = e.pointerId;
+  joystick.setPointerCapture(joyId);
+  updateJoystick(e);
+});
+
+joystick.addEventListener("pointermove", e => {
+  if (e.pointerId === joyId) updateJoystick(e);
+});
+
+function resetJoystick(e) {
+  if (e.pointerId !== joyId) return;
+
+  joyId = null;
+  moveX = 0;
+  moveY = 0;
+  stick.style.transform = "translate(0,0)";
+}
+
+joystick.addEventListener("pointerup", resetJoystick);
+joystick.addEventListener("pointercancel", resetJoystick);
+
+// ==========================================
+// CAMERA LOOK
+// ==========================================
+
+let lookId = null;
+let lastX = 0;
+let lastY = 0;
+
+renderer.domElement.addEventListener("pointerdown", e => {
+  if (e.pointerType === "mouse") return;
+
+  lookId = e.pointerId;
+  lastX = e.clientX;
+  lastY = e.clientY;
+});
+
+renderer.domElement.addEventListener("pointermove", e => {
+  if (e.pointerId !== lookId) return;
+
+  yaw -= (e.clientX - lastX) * 0.004;
+  pitch -= (e.clientY - lastY) * 0.004;
+
+  pitch = THREE.MathUtils.clamp(pitch, -1.4, 1.4);
+
+  lastX = e.clientX;
+  lastY = e.clientY;
+});
+
+function stopLook(e) {
+  if (e.pointerId === lookId) lookId = null;
+}
+
+renderer.domElement.addEventListener("pointerup", stopLook);
+renderer.domElement.addEventListener("pointercancel", stopLook);
+
+// ==========================================
+// JUMP / RUN / CROUCH
+// ==========================================
+
+function jump() {
+  if (!grounded) return;
+
+  grounded = false;
+  jumpVelocity = 7.5;
+}
+
+function toggleCrouch() {
+  crouching = !crouching;
+
+  document.getElementById("crouchBtn").textContent =
+    crouching ? "ĐỨNG" : "NGỒI";
+}
+
+document.getElementById("jumpBtn").addEventListener("pointerdown", e => {
+  e.preventDefault();
+  jump();
+});
+
+const runBtn = document.getElementById("runBtn");
+
+runBtn.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  running = true;
+  runBtn.textContent = "ĐANG CHẠY";
+});
+
+function stopRunning() {
+  running = false;
+  runBtn.textContent = "CHẠY";
+}
+
+runBtn.addEventListener("pointerup", stopRunning);
+runBtn.addEventListener("pointercancel", stopRunning);
+runBtn.addEventListener("lostpointercapture", stopRunning);
+
+document.getElementById("crouchBtn").addEventListener("pointerdown", e => {
+  e.preventDefault();
+  toggleCrouch();
+});
+
+// ==========================================
+// FULLSCREEN
+// ==========================================
+
+document.getElementById("fullscreen").addEventListener("click", async () => {
+  try {
+    if (!document.fullscreenElement) {
+      await document.documentElement.requestFullscreen();
+    } else {
+      await document.exitFullscreen();
+    }
+  } catch {
+    showToast("Trình duyệt không hỗ trợ toàn màn hình");
+  }
+});
+
+// ==========================================
+// ITEMS
+// ==========================================
+
+const items = [];
+const itemGroup = new THREE.Group();
+scene.add(itemGroup);
+
+function createItem(name, x, z, color, type) {
+  const group = new THREE.Group();
+
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(0.65, 0.55, 0.65),
+    new THREE.MeshLambertMaterial({
+      color,
+      flatShading: true
+    })
+  );
+
+  body.position.y = 0.4;
+  group.add(body);
+
+  if (type === "knife") {
+    const blade = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 0.75, 0.16),
+      new THREE.MeshLambertMaterial({ color: 0xcbd2d4 })
+    );
+    blade.position.set(0, 1, 0);
+    group.add(blade);
+
+    const handle = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 0.35, 0.22),
+      new THREE.MeshLambertMaterial({ color: 0x493323 })
+    );
+    handle.position.set(0, 0.45, 0);
+    group.add(handle);
+  }
+
+  group.position.set(x, getHeight(x, z), z);
+  group.userData.item = {
+    name,
+    type,
+    collected: false
+  };
+
+  itemGroup.add(group);
+  items.push(group);
+}
+
+// Vật phẩm thử nghiệm gần điểm xuất phát
+createItem("Dao", 2, -5, 0x9ca5a8, "knife");
+createItem("Đồ hộp", -4, -7, 0xc68b3d, "food");
+createItem("Điện thoại", 4, -9, 0x20252c, "phone");
+
+// ==========================================
+// ZOMBIE
+// ==========================================
+
+const zombies = [];
+const zombieGroup = new THREE.Group();
+scene.add(zombieGroup);
+
+const zombieMaterials = {
+  skin: new THREE.MeshLambertMaterial({ color: 0x81956d, flatShading: true }),
+  clothes: new THREE.MeshLambertMaterial({ color: 0x514b43, flatShading: true }),
+  dark: new THREE.MeshLambertMaterial({ color: 0x282d29, flatShading: true })
+};
+
+function createZombie(x, z) {
+  const zombie = new THREE.Group();
+
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(0.65, 1, 0.38),
+    zombieMaterials.clothes
+  );
+  body.position.y = 1.15;
+  zombie.add(body);
+
+  const head = new THREE.Mesh(
+    new THREE.BoxGeometry(0.48, 0.48, 0.45),
+    zombieMaterials.skin
+  );
+  head.position.y = 1.95;
+  zombie.add(head);
+
+  const armGeometry = new THREE.BoxGeometry(0.2, 0.85, 0.22);
+
+  const leftArm = new THREE.Mesh(armGeometry, zombieMaterials.skin);
+  leftArm.position.set(-0.45, 1.3, -0.2);
+  leftArm.rotation.x = -0.7;
+  zombie.add(leftArm);
+
+  const rightArm = new THREE.Mesh(armGeometry, zombieMaterials.skin);
+  rightArm.position.set(0.45, 1.3, -0.2);
+  rightArm.rotation.x = -0.7;
+  zombie.add(rightArm);
+
+  const legGeometry = new THREE.BoxGeometry(0.23, 0.8, 0.25);
+
+  const leftLeg = new THREE.Mesh(legGeometry, zombieMaterials.dark);
+  leftLeg.position.set(-0.18, 0.4, 0);
+  zombie.add(leftLeg);
+
+  const rightLeg = new THREE.Mesh(legGeometry, zombieMaterials.dark);
+  rightLeg.position.set(0.18, 0.4, 0);
+  zombie.add(rightLeg);
+
+  zombie.position.set(x, getHeight(x, z), z);
+  zombie.userData.health = 3;
+  zombie.userData.dead = false;
+
+  zombieGroup.add(zombie);
+  zombies.push(zombie);
+}
+
+createZombie(0, -17);
+
+// ==========================================
+// RAYCAST / ACTION
+// ==========================================
+
+const raycaster = new THREE.Raycaster();
+raycaster.far = 4;
+
+const center = new THREE.Vector2(0, 0);
+const crosshair = document.getElementById("crosshair");
+
+function getTarget() {
+  raycaster.setFromCamera(center, camera);
+
+  const itemHits = raycaster.intersectObjects(itemGroup.children, true);
+
+  for (const hit of itemHits) {
+    let object = hit.object;
+
+    while (object && !object.userData.item) {
+      object = object.parent;
+    }
+
+    if (object && !object.userData.item.collected) {
+      return { type: "item", object, distance: hit.distance };
+    }
+  }
+
+  return null;
+}
+
+function collectItem(item) {
+  const data = item.userData.item;
+  if (!data || data.collected) return;
+
+  data.collected = true;
+  itemGroup.remove(item);
+
+  if (data.type === "knife") {
+    hasKnife = true;
+    updateKnifeUI();
+    showToast("Đã nhặt được dao!");
+  } else {
+    showToast("Đã nhặt: " + data.name);
+  }
+}
+
+function attackZombie() {
+  if (!hasKnife) {
+    showToast("Bạn chưa có dao!");
+    return;
+  }
+
+  if (attackCooldown > 0) return;
+  attackCooldown = 0.65;
+
+  raycaster.setFromCamera(center, camera);
+
+  const zombieMeshes = [];
+
+  for (const zombie of zombies) {
+    if (!zombie.userData.dead) {
+      zombie.traverse(child => {
+        if (child.isMesh) zombieMeshes.push(child);
+      });
+    }
+  }
+
+  const hits = raycaster.intersectObjects(zombieMeshes, false);
+
+  if (hits.length > 0 && hits[0].distance <= 3.2) {
+    let target = hits[0].object;
+
+    while (target && !target.userData.health) {
+      target = target.parent;
+    }
+
+    if (target && !target.userData.dead) {
+      target.userData.health--;
+
+      if (target.userData.health <= 0) {
+        target.userData.dead = true;
+        zombieGroup.remove(target);
+        showToast("Zombie đã bị hạ!");
+      } else {
+        showToast("Đã đánh trúng zombie!");
+      }
+
+      return;
+    }
+  }
+
+  showToast("Không có zombie trong tầm đánh!");
+}
+
+function performAction() {
+  if (attackCooldown > 0) return;
+
+  const target = getTarget();
+
+  if (target) {
+    collectItem(target.object);
+  } else {
+    attackZombie();
+  }
+}
+
+document.getElementById("actionBtn").addEventListener("pointerdown", e => {
+  e.preventDefault();
+  performAction();
+});
+
+addEventListener("keydown", e => {
+  if (e.code === "KeyE") performAction();
+});
+
+// ==========================================
+// GAME LOOP
+// ==========================================
+
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  const delta = Math.min(clock.getDelta(), 0.05);
+
+  let forward = 0;
+  let side = 0;
+
+  if (keys.KeyW || keys.ArrowUp) forward++;
+  if (keys.KeyS || keys.ArrowDown) forward--;
+
+  if (keys.KeyD || keys.ArrowRight) side++;
+  if (keys.KeyA || keys.ArrowLeft) side--;
+
+  forward -= moveY;
+  side += moveX;
+
+  const length = Math.hypot(forward, side);
+
+  if (length > 1) {
+    forward /= length;
+    side /= length;
+  }
+
+  const moving = length > 0.05;
+  const wantsRun = running || keys.ShiftLeft || keys.ShiftRight;
+  const canRun = wantsRun && moving && stamina > 0.5 && !crouching;
+
+  let playerSpeed = 6;
+
+  if (crouching) {
+    playerSpeed = 2.7;
+  } else if (canRun) {
+    playerSpeed = 10;
+    stamina = Math.max(0, stamina - 23 * delta);
+  } else {
+    stamina = Math.min(100, stamina + 15 * delta);
+  }
+
+  const speed = playerSpeed * delta;
+
+  camera.position.x += (
+    -Math.sin(yaw) * forward +
+    Math.cos(yaw) * side
+  ) * speed;
+
+  camera.position.z += (
+    -Math.cos(yaw) * forward -
+    Math.sin(yaw) * side
+  ) * speed;
+
+  camera.position.x = THREE.MathUtils.clamp(camera.position.x, -245, 245);
+  camera.position.z = THREE.MathUtils.clamp(camera.position.z, -245, 245);
+
+  // Jump physics
+  if (!grounded) {
+    jumpVelocity -= 19 * delta;
+    jumpHeight += jumpVelocity * delta;
+
+    if (jumpHeight <= 0) {
+      jumpHeight = 0;
+      jumpVelocity = 0;
+      grounded = true;
+    }
+  }
+
+  const eyeHeight = crouching ? 1.05 : 1.7;
+
+  camera.position.y =
+    getHeight(camera.position.x, camera.position.z) +
+    eyeHeight +
+    jumpHeight;
+
+  camera.rotation.order = "YXZ";
+  camera.rotation.y = yaw;
+  camera.rotation.x = pitch;
+
+  // Highlight target
+  const target = getTarget();
+
+  if (target) {
+    crosshair.style.color = "#72ff9a";
+  } else {
+    crosshair.style.color = "white";
+  }
+
+  // Item floating
+  const time = clock.elapsedTime;
+
+  for (const item of itemGroup.children) {
+    item.position.y =
+      getHeight(item.position.x, item.position.z) +
+      Math.sin(time * 2 + item.position.x) * 0.12;
+    item.rotation.y += delta * 0.5;
+  }
+
+  // Zombie movement
+  for (const zombie of zombies) {
+    if (zombie.userData.dead) continue;
+
+    const dx = camera.position.x - zombie.position.x;
+    const dz = camera.position.z - zombie.position.z;
+    const distance = Math.hypot(dx, dz);
+
+    if (distance < 24 && distance > 1.8) {
+      const speedZombie = 1.25 * delta;
+
+      zombie.position.x += (dx / distance) * speedZombie;
+      zombie.position.z += (dz / distance) * speedZombie;
+
+      zombie.rotation.y = Math.atan2(-dx, -dz);
+    }
+
+    zombie.position.y = getHeight(zombie.position.x, zombie.position.z);
+  }
+
+  if (attackCooldown > 0) {
+    attackCooldown -= delta;
+  }
+
+  // Clouds
+  for (const cloud of cloudGroup.children) {
+    cloud.position.x += cloud.userData.speed * delta;
+
+    if (cloud.position.x > 330) {
+      cloud.position.x = -330;
+    }
+  }
+
+  updateStaminaUI();
+  renderer.render(scene, camera);
+}
+
+animate();
+
+// ==========================================
+// RESIZE
+// ==========================================
+
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
