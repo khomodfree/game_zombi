@@ -690,7 +690,7 @@ function findZombieSpawn() {
 function spawnZombie() {
   const { x, z } = findZombieSpawn();
 
-  const mesh = createZombie();
+  const mesh = createZombie(THREE);
   mesh.scale.setScalar(ZOMBIE_SCALE);
   mesh.position.set(x, getHeight(x, z), z);
   zombieGroup.add(mesh);
