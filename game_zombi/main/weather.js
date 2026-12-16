@@ -9,13 +9,13 @@ export function createWeather(THREE, scene) {
 
   // ÁNH SÁNG
   const ambient = new THREE.HemisphereLight(
-    0xffe4bd,
+    0xffd49c,
     0x5c4a38,
-    0.75
+    0.7
   );
   scene.add(ambient);
 
-  const sunLight = new THREE.DirectionalLight(0xffd28a, 0);
+  const sunLight = new THREE.DirectionalLight(0xffb347, 0);
   const moonLight = new THREE.DirectionalLight(0x9bb9e8, 0);
 
   scene.add(sunLight);
@@ -24,7 +24,7 @@ export function createWeather(THREE, scene) {
   scene.add(moonLight.target);
 
   // ==========================================
-  // TEXTURE MẶT TRỜI
+  // TEXTURE MẶT TRỜI (CAM VÀNG, KHÔNG TRẮNG)
   // ==========================================
   const textureLoader = new THREE.TextureLoader();
   const sunTexture = textureLoader.load("game_zombi/texture/sun.png");
@@ -34,12 +34,14 @@ export function createWeather(THREE, scene) {
     transparent: true,
     depthWrite: false,
     fog: false,
-    blending: THREE.AdditiveBlending,
-    color: 0xffd796
+    // Bỏ AdditiveBlending để không bị lóa trắng
+    blending: THREE.NormalBlending,
+    // Nhân màu cam vàng vào ảnh -> phần sáng/trắng biến thành cam
+    color: 0xff9d2e,
+    opacity: 1
   });
 
   const sunSprite = new THREE.Sprite(sunSpriteMaterial);
-  // Thu nhỏ lại cho vừa mắt (trước đó 95 quá to)
   sunSprite.scale.set(38, 38, 1);
 
   const sunGroup = new THREE.Group();
@@ -61,7 +63,7 @@ export function createWeather(THREE, scene) {
   // MÂY LOW-POLY
   const clouds = [];
   const cloudMaterial = new THREE.MeshLambertMaterial({
-    color: 0xffe9cf,
+    color: 0xffd9a8,
     flatShading: true
   });
 
@@ -112,7 +114,7 @@ export function createWeather(THREE, scene) {
   );
 
   const rainMaterial = new THREE.PointsMaterial({
-    color: 0xd9c2a8,
+    color: 0xd9b48c,
     size: 0.13,
     transparent: true,
     opacity: 0,
@@ -124,22 +126,22 @@ export function createWeather(THREE, scene) {
   scene.add(rain);
 
   // ==========================================
-  // MÀU TRỜI CAM VÀNG
+  // MÀU TRỜI CAM VÀNG ĐẬM HƠN (KHÔNG BỊ NGẢ TRẮNG)
   // ==========================================
   const skyKeys = [
-    [0, 0x120e18],
-    [4, 0x241a22],
-    [5, 0x5a3d35],
-    [6, 0xb56f4a],
-    [7, 0xdc9a5e],
-    [9, 0xf0b56d],
-    [12, 0xf5c47a],
-    [15, 0xeeaa62],
-    [17, 0xd97c45],
-    [18, 0xa8553a],
-    [19, 0x4a3238],
-    [21, 0x1d1724],
-    [24, 0x120e18]
+    [0, 0x0f0b14],
+    [4, 0x21161c],
+    [5, 0x4f3229],
+    [6, 0xa85a32],
+    [7, 0xd4803c],
+    [9, 0xe89a48],
+    [12, 0xeba64f],
+    [15, 0xe3923f],
+    [17, 0xc9682f],
+    [18, 0x96462b],
+    [19, 0x402a2e],
+    [21, 0x1a131f],
+    [24, 0x0f0b14]
   ];
 
   function getSkyColor(hour) {
@@ -219,7 +221,6 @@ export function createWeather(THREE, scene) {
     const cy = camera ? camera.position.y : 0;
     const cz = camera ? camera.position.z : 0;
 
-    // Treo trên đầu theo X/Z người chơi, không theo hướng nhìn
     sunGroup.position.set(cx + sunPos.x, sunPos.y, cz + sunPos.z);
     moon.position.set(cx + moonPos.x, moonPos.y, cz + moonPos.z);
 
@@ -242,7 +243,7 @@ export function createWeather(THREE, scene) {
     const weatherDim = 1 - rainLevel * 0.35;
 
     sunSpriteMaterial.opacity = THREE.MathUtils.clamp(
-      0.35 + daylight * 0.65,
+      0.4 + daylight * 0.6,
       0,
       1
     ) * weatherDim;
@@ -256,15 +257,14 @@ export function createWeather(THREE, scene) {
     sunLight.intensity = daylight * 3.2 * weatherDim;
     moonLight.intensity = moonlight * 0.14;
     ambient.intensity =
-      0.03 + daylight * 0.78 * weatherDim + moonlight * 0.05;
+      0.03 + daylight * 0.72 * weatherDim + moonlight * 0.05;
 
-    // Màu trời cam vàng, khi mưa ngả xám nâu
     sky.copy(getSkyColor(hour));
-    sky.lerp(new THREE.Color(0x6e5c4c), rainLevel * 0.45);
+    sky.lerp(new THREE.Color(0x5e4a3a), rainLevel * 0.45);
     scene.background = sky;
 
     if (!scene.fog || !scene.fog.isFogExp2) {
-      scene.fog = new THREE.FogExp2(0xd9a066, 0.0018);
+      scene.fog = new THREE.FogExp2(0xd08b45, 0.0018);
     }
 
     fogColor.copy(sky);
