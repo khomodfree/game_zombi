@@ -3,51 +3,32 @@ export function createWeather(THREE, scene) {
   const DAY_LENGTH = 1200;
   let elapsed = 0;
 
-  const ambient = new THREE.HemisphereLight(
-    0xc5d9e8,
-    0x514b42,
-    0.8
-  );
+  const ambient = new THREE.HemisphereLight(0xc5d9e8, 0x514b42, 0.8);
   scene.add(ambient);
 
   const sunLight = new THREE.DirectionalLight(0xffe5bd, 0);
   const moonLight = new THREE.DirectionalLight(0x9bb9e8, 0);
   scene.add(sunLight, moonLight);
 
-  // MẶT TRỜI
-  const sunCanvas = document.createElement("canvas");
-  sunCanvas.width = 64;
-  sunCanvas.height = 64;
+  sunLight.target.position.set(0, 0, 0);
+  moonLight.target.position.set(0, 0, 0);
+  scene.add(sunLight.target, moonLight.target);
 
-  const ctx = sunCanvas.getContext("2d");
-  const gradient = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-
-  gradient.addColorStop(0, "#fffbd0");
-  gradient.addColorStop(0.65, "#ffcc70");
-  gradient.addColorStop(1, "rgba(255,180,70,0)");
-
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, 64, 64);
-
-  const sunTexture = new THREE.CanvasTexture(sunCanvas);
-
-  const sun = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: sunTexture,
-      transparent: true,
-      depthWrite: false,
-      fog: false,
-      toneMapped: false
+  // MẶT TRỜI LOW-POLY
+  const sun = new THREE.Mesh(
+    new THREE.SphereGeometry(8, 12, 8),
+    new THREE.MeshBasicMaterial({
+      color: 0xffd477
     })
   );
-
-  sun.scale.set(38, 38, 1);
   scene.add(sun);
 
   // MẶT TRĂNG
   const moon = new THREE.Mesh(
     new THREE.IcosahedronGeometry(5, 1),
-    new THREE.MeshBasicMaterial({ color: 0xdce8ff })
+    new THREE.MeshBasicMaterial({
+      color: 0xdce8ff
+    })
   );
   scene.add(moon);
 
@@ -140,6 +121,7 @@ export function createWeather(THREE, scene) {
 
       if (hour >= a[0] && hour <= b[0]) {
         const t = (hour - a[0]) / (b[0] - a[0]);
+
         return new THREE.Color(a[1]).lerp(
           new THREE.Color(b[1]),
           t
@@ -187,8 +169,8 @@ export function createWeather(THREE, scene) {
     const angle = progress * Math.PI;
 
     return {
-      x: Math.cos(angle) * 150,
-      y: Math.sin(angle) * 150
+      x: Math.cos(angle) * 180,
+      y: 75 + Math.sin(angle) * 150
     };
   }
 
@@ -201,39 +183,40 @@ export function createWeather(THREE, scene) {
     const sunPos = getPosition(hour);
     const moonPos = getPosition((hour + 12) % 24);
 
-    // MẶT TRỜI VÀ MẶT TRĂNG Ở TỌA ĐỘ THẾ GIỚI
-    const centerX = 0;
-    const centerZ = 0;
+    // BÁM THEO VỊ TRÍ NGƯỜI CHƠI
+    // KHÔNG SỬ DỤNG CAMERA ROTATION HOẶC YAW
+    const cx = camera ? camera.position.x : 0;
+    const cz = camera ? camera.position.z : 0;
 
     sun.position.set(
-      centerX + sunPos.x,
-      100 + sunPos.y,
-      centerZ - 180
+      cx + sunPos.x,
+      sunPos.y,
+      cz - 220
     );
 
     moon.position.set(
-      centerX + moonPos.x,
-      100 + moonPos.y,
-      centerZ - 180
+      cx + moonPos.x,
+      moonPos.y,
+      cz - 220
     );
 
-    sun.visible = hour >= 6 && hour <= 18;
+    sun.visible = hour >= 6 && hour < 18;
     moon.visible = !sun.visible;
 
     sunLight.position.copy(sun.position);
     moonLight.position.copy(moon.position);
 
-    sunLight.target.position.set(0, 0, 0);
-    moonLight.target.position.set(0, 0, 0);
+    sunLight.target.position.set(cx, 0, cz);
+    moonLight.target.position.set(cx, 0, cz);
 
     const daylight = THREE.MathUtils.clamp(
-      sunPos.y / 150,
+      sunPos.y / 225,
       0,
       1
     );
 
     const moonlight = THREE.MathUtils.clamp(
-      moonPos.y / 150,
+      moonPos.y / 225,
       0,
       1
     );
@@ -248,10 +231,12 @@ export function createWeather(THREE, scene) {
 
     // BẦU TRỜI
     const sky = getSkyColor(hour);
+
     sky.lerp(
       new THREE.Color(0x596772),
       rainLevel * 0.48
     );
+
     scene.background = sky;
 
     // SƯƠNG
@@ -272,9 +257,6 @@ export function createWeather(THREE, scene) {
     }
 
     // MƯA
-    const cx = camera ? camera.position.x : 0;
-    const cz = camera ? camera.position.z : 0;
-
     rain.position.set(cx, 0, cz);
 
     const positions = rainGeometry.attributes.position.array;
