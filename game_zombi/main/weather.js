@@ -24,21 +24,19 @@ export function createWeather(THREE, scene) {
   scene.add(moonLight.target);
 
   // ==========================================
-  // TEXTURE MẶT TRỜI (CAM VÀNG, KHÔNG TRẮNG)
+  // TEXTURE MẶT TRỜI (GIỮ NGUYÊN MÀU ẢNH GỐC)
   // ==========================================
   const textureLoader = new THREE.TextureLoader();
   const sunTexture = textureLoader.load("game_zombi/texture/sun.png");
+  sunTexture.colorSpace = THREE.SRGBColorSpace;
 
   const sunSpriteMaterial = new THREE.SpriteMaterial({
     map: sunTexture,
     transparent: true,
     depthWrite: false,
     fog: false,
-    // Bỏ AdditiveBlending để không bị lóa trắng
-    blending: THREE.NormalBlending,
-    // Nhân màu cam vàng vào ảnh -> phần sáng/trắng biến thành cam
-    color: 0xff9d2e,
-    opacity: 1
+    blending: THREE.NormalBlending
+    // Không set color để giữ nguyên màu gốc của ảnh
   });
 
   const sunSprite = new THREE.Sprite(sunSpriteMaterial);
@@ -125,9 +123,7 @@ export function createWeather(THREE, scene) {
   rain.frustumCulled = false;
   scene.add(rain);
 
-  // ==========================================
-  // MÀU TRỜI CAM VÀNG ĐẬM HƠN (KHÔNG BỊ NGẢ TRẮNG)
-  // ==========================================
+  // MÀU TRỜI CAM VÀNG
   const skyKeys = [
     [0, 0x0f0b14],
     [4, 0x21161c],
