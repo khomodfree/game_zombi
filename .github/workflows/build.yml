@@ -27,14 +27,23 @@ jobs:
           java-version: '17'
 
       - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
-          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+          SDK="$ANDROID_HOME"
 
-          yes | sdkmanager --licenses || true
+          SDKMANAGER=$(find "$SDK/cmdline-tools" -name sdkmanager -type f | head -n 1)
 
-          sdkmanager \
+          if [ -z "$SDKMANAGER" ]; then
+            echo "Khong tim thay sdkmanager!"
+            exit 1
+          fi
+
+          echo "SDKMANAGER=$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses || true
+
+          "$SDKMANAGER" \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
@@ -60,7 +69,7 @@ jobs:
           url = os.environ["MEDIAFIRE_URL"].strip()
 
           if "mediafire.com" not in urlparse(url).netloc:
-              raise SystemExit("Link không phải MediaFire!")
+              raise SystemExit("Link khong phai MediaFire!")
 
           session = requests.Session()
           session.headers["User-Agent"] = "Mozilla/5.0"
@@ -71,8 +80,10 @@ jobs:
           soup = BeautifulSoup(response.text, "html.parser")
           button = soup.find("a", id="downloadButton")
 
-          if button and button.get("href"):
-              url = urljoin(url, button["href"])
+          if not button or not button.get("href"):
+              raise SystemExit("Khong tim thay nut tai MediaFire!")
+
+          url = urljoin(url, button["href"])
 
           print("Dang tai ZIP...")
 
@@ -85,7 +96,7 @@ jobs:
                       f.write(chunk)
 
           if not zipfile.is_zipfile("project.zip"):
-              raise SystemExit("MediaFire khong tra ve file ZIP hop le!")
+              raise SystemExit("File tai ve khong phai ZIP hop le!")
 
           with zipfile.ZipFile("project.zip") as z:
               z.extractall("source")
@@ -96,7 +107,7 @@ jobs:
       - name: Find Android project
         id: project
         run: |
-          PROJECT_DIR=$(find source -name settings.gradle -o -name settings.gradle.kts | head -n 1 | xargs dirname)
+          PROJECT_DIR=$(find source -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit | xargs dirname)
 
           if [ -z "$PROJECT_DIR" ]; then
             echo "Khong tim thay settings.gradle!"
@@ -112,7 +123,7 @@ jobs:
 
           gradle assembleDebug --no-daemon
 
-          APK=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          APK=$(find app/build/outputs/apk/debug -name "*.apk" -print -quit)
 
           if [ -z "$APK" ]; then
             echo "Khong tim thay APK!"
